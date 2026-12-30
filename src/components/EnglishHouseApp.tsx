@@ -1,17 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { AmbientModeId, TabId, ThemeKey, UserProgress } from '@/types/toeic';
+import type { AmbientModeId, TabId, ThemeKey } from '@/types/toeic';
 import {
   calcEstimatedScore,
-  createDefaultProgress,
   DAILY_QUOTES,
   getRank,
-  loadProgress,
   MECH_KEY,
-  saveProgress,
   SIDEBAR_KEY,
-  STORAGE_KEY,
   THEME_KEY
 } from '@/lib/storage';
 import {
@@ -22,15 +18,16 @@ import {
   startAmbient,
   stopAmbient
 } from '@/lib/audio';
-import { Topbar } from './Topbar';
-import { Sidebar } from './Sidebar';
-import { DashboardView } from './DashboardView';
-import { VocabView } from './VocabView';
-import { Part5View } from './Part5View';
-import { Part2View } from './Part2View';
-import { DictationView } from './DictationView';
-import { BossView } from './BossView';
-import { LibraryView } from './LibraryView';
+import { useToeicProgress } from '@/hooks/useToeicProgress';
+import { Topbar } from '@/components/layout/Topbar';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { DashboardView } from '@/components/features/DashboardView';
+import { VocabView } from '@/components/features/VocabView';
+import { Part5View } from '@/components/features/Part5View';
+import { Part2View } from '@/components/features/Part2View';
+import { DictationView } from '@/components/features/DictationView';
+import { BossView } from '@/components/features/BossView';
+import { LibraryView } from '@/components/features/LibraryView';
 
 const THEME_NAMES: Record<ThemeKey, string> = {
   cyber: 'Cyber Lime',
@@ -40,8 +37,7 @@ const THEME_NAMES: Record<ThemeKey, string> = {
 };
 
 export function EnglishHouseApp() {
-  const [progress, setProgress] = useState<UserProgress>(createDefaultProgress);
-  const [hydrated, setHydrated] = useState(false);
+  const { progress, dbConnected, hydrated, updateProgress, resetAllProgress } = useToeicProgress();
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [theme, setTheme] = useState<ThemeKey>('cyber');
   const [ambientIdx, setAmbientIdx] = useState(0);
@@ -69,17 +65,7 @@ export function EnglishHouseApp() {
     }, 920);
   }, []);
 
-  const updateProgress = useCallback((updater: (prev: UserProgress) => UserProgress) => {
-    setProgress(prev => {
-      const next = updater(prev);
-      saveProgress(next);
-      return next;
-    });
-  }, []);
-
-  // Hydrate saved preferences & progress on mount
   useEffect(() => {
-    setProgress(loadProgress());
     const savedTheme = (localStorage.getItem(THEME_KEY) as ThemeKey) || 'cyber';
     if (THEME_NAMES[savedTheme]) {
       setTheme(savedTheme);
@@ -92,7 +78,6 @@ export function EnglishHouseApp() {
     if (window.speechSynthesis) {
       window.speechSynthesis.onvoiceschanged = pickEnglishVoice;
     }
-    setHydrated(true);
     return () => {
       stopAmbient();
       cancelSpeech();
@@ -162,17 +147,13 @@ export function EnglishHouseApp() {
     setActiveTab(tab);
   }, []);
 
-  const handleResetProgress = useCallback(() => {
+  const handleResetProgress = useCallback(async () => {
     if (window.confirm('Bạn có chắc muốn xóa toàn bộ tiến độ học hiện tại?')) {
-      localStorage.removeItem(STORAGE_KEY);
-      const fresh = createDefaultProgress();
-      setProgress(fresh);
-      saveProgress(fresh);
+      await resetAllProgress();
       showToast('Đã đặt lại tiến độ');
     }
-  }, [showToast]);
+  }, [resetAllProgress, showToast]);
 
-  // Global keyboard shortcuts (Mech audio + Z Zen Mode + B Sidebar toggle)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) {
@@ -228,7 +209,11 @@ export function EnglishHouseApp() {
 
         <main className="main-content">
           {activeTab === 'dashboard' && (
-            <DashboardView progress={progress} onJump={handleSelectTab} />
+            <DashboardView
+              progress={progress}
+              dbConnected={dbConnected}
+              onJump={handleSelectTab}
+            />
           )}
           {activeTab === 'vocab' && (
             <VocabView

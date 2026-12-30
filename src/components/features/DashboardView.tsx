@@ -4,14 +4,19 @@ import React from 'react';
 import type { TabId, UserProgress } from '@/types/toeic';
 import { VOCAB_DATA } from '@/data/vocab';
 import { calcEstimatedScore } from '@/lib/storage';
-import { Icon } from './Icons';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { Icon } from '@/components/Icons';
 
 interface DashboardViewProps {
   progress: UserProgress;
+  dbConnected: boolean;
   onJump: (tab: TabId) => void;
 }
 
-export function DashboardView({ progress, onJump }: DashboardViewProps) {
+export function DashboardView({ progress, dbConnected, onJump }: DashboardViewProps) {
   const score = calcEstimatedScore(progress);
   const pct = Math.min(100, Math.round((score / 600) * 100));
   const diff = 450 - score;
@@ -28,9 +33,15 @@ export function DashboardView({ progress, onJump }: DashboardViewProps) {
 
   return (
     <section className="tab-panel active">
-      <div className="hero-card">
+      <Card className="hero-card">
         <div className="hero-info">
-          <div className="mono-label accent">MISSION // CHINH PHỤC TOEIC 450</div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="mono-label accent">MISSION // CHINH PHỤC TOEIC 450</span>
+            <Badge variant={dbConnected ? 'default' : 'outline'}>
+              <Icon name="database" className="ico-sm" />
+              {dbConnected ? 'PostgreSQL Synced' : 'Local Cache'}
+            </Badge>
+          </div>
           <h1>
             KHÔNG XAO NHÃNG.
             <br />
@@ -41,15 +52,15 @@ export function DashboardView({ progress, onJump }: DashboardViewProps) {
             <strong>Part 5 (Từ loại / Thì / Giới từ)</strong> và <strong>Part 2 (Nghe câu hỏi Wh-)</strong>. Không lan man.
           </p>
           <div className="hero-actions">
-            <button className="btn-primary" type="button" onClick={() => onJump('vocab')}>
+            <Button onClick={() => onJump('vocab')}>
               <Icon name="zap" /> CÀY TỪ VỰNG NGAY
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => onJump('part5')}>
+            </Button>
+            <Button variant="secondary" onClick={() => onJump('part5')}>
               <Icon name="target" /> BẮN TỈA PART 5
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => onJump('part2')}>
+            </Button>
+            <Button variant="secondary" onClick={() => onJump('part2')}>
               <Icon name="headphones" /> NGHE PART 2
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -61,45 +72,42 @@ export function DashboardView({ progress, onJump }: DashboardViewProps) {
             <span className="accent">MỤC TIÊU: 450</span>
             <span>600</span>
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${pct}%` }} />
-            <div className="target-marker" style={{ left: '75%' }} title="Mốc 450 TOEIC" />
-          </div>
+          <Progress value={pct} markerPercent={75} />
           <div className="score-meta">
             {diff <= 0
               ? 'ĐÃ ĐẠT CHUẨN 450 TOEIC! Tiếp tục giữ phong độ và làm Boss Fight.'
               : `Còn cách mục tiêu ${diff} điểm — Bật Zen Mode lên và cày đúng trọng tâm!`}
           </div>
         </div>
-      </div>
+      </Card>
 
       <div className="grid-3">
-        <div className="metric-card" onClick={() => onJump('vocab')} role="button" tabIndex={0}>
+        <Card className="metric-card" onClick={() => onJump('vocab')} role="button" tabIndex={0}>
           <div className="mono-label">TỪ VỰNG ĐÃ THUỘC</div>
           <div className="metric-val">
             {progress.masteredVocab.length} / {VOCAB_DATA.length}
           </div>
           <div className="metric-sub">250 từ &amp; cụm từ chuẩn ETS / 600 Essential</div>
-        </div>
-        <div className="metric-card" onClick={() => onJump('part5')} role="button" tabIndex={0}>
+        </Card>
+        <Card className="metric-card" onClick={() => onJump('part5')} role="button" tabIndex={0}>
           <div className="mono-label">ĐỘ CHÍNH XÁC PART 5</div>
           <div className="metric-val">{p5Acc}%</div>
           <div className="metric-sub">{progress.p5Answered} câu đã giải</div>
-        </div>
-        <div className="metric-card" onClick={() => onJump('part2')} role="button" tabIndex={0}>
+        </Card>
+        <Card className="metric-card" onClick={() => onJump('part2')} role="button" tabIndex={0}>
           <div className="mono-label">PHẢN XẠ NGHE PART 2</div>
           <div className="metric-val">{p2Acc}%</div>
           <div className="metric-sub">{progress.p2Answered} câu đã nghe</div>
-        </div>
+        </Card>
       </div>
 
-      <div className="missions-card">
+      <Card className="missions-card">
         <div className="card-header">
           <div>
             <div className="mono-label accent">DAILY PROTOCOL</div>
             <h2>NHIỆM VỤ HÔM NAY</h2>
           </div>
-          <span className="mono-label">{progress.xp} XP</span>
+          <Badge variant="secondary">{progress.xp} XP</Badge>
         </div>
         <div className="mission-list">
           {missions.map(m => {
@@ -116,7 +124,7 @@ export function DashboardView({ progress, onJump }: DashboardViewProps) {
             );
           })}
         </div>
-      </div>
+      </Card>
     </section>
   );
 }

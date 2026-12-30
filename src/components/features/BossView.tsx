@@ -6,7 +6,7 @@ import { GRAMMAR_DATA } from '@/data/grammar';
 import { LISTENING_DATA } from '@/data/listening';
 import { addMistakeUnique, shuffle } from '@/lib/storage';
 import { cancelSpeech, playBeep, speakText } from '@/lib/audio';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 interface BossQuestion {
   id: string;

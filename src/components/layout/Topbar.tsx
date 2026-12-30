@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import type { AmbientModeId, ThemeKey } from '@/types/toeic';
 import { AMBIENT_MODES, playBeep } from '@/lib/audio';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 const POMO_MODES = [25, 15, 5];
 

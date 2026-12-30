@@ -6,7 +6,7 @@ import { VOCAB_DATA } from '@/data/vocab';
 import { shuffle } from '@/lib/storage';
 import { cancelSpeech, playBeep, speakText } from '@/lib/audio';
 import { annotateSentence, formatPosBadge, isMeaningCorrect } from '@/lib/matching';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 interface VocabViewProps {
   progress: UserProgress;

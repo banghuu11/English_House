@@ -5,7 +5,7 @@ import type { GrammarQuestion, UserProgress } from '@/types/toeic';
 import { GRAMMAR_DATA } from '@/data/grammar';
 import { addMistakeUnique, shuffle } from '@/lib/storage';
 import { playBeep, speakText } from '@/lib/audio';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 const P5_CATEGORY_TIPS: Record<string, string> = {
   'Từ loại (Word Form)':

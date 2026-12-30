@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { CHEATSHEET_SECTIONS } from '@/data/cheatsheet';
 import { normalizeVi } from '@/lib/matching';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 export function LibraryView() {
   const [filter, setFilter] = useState('Tất cả');

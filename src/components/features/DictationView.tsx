@@ -7,7 +7,7 @@ import { VOCAB_DATA } from '@/data/vocab';
 import { shuffle } from '@/lib/storage';
 import { cancelSpeech, playBeep, speakText } from '@/lib/audio';
 import { evaluateDictation, type DictationWordDiff } from '@/lib/matching';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 interface DictItem {
   id: string;

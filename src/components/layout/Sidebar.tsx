@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { TabId } from '@/types/toeic';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 const NAV_ITEMS: { id: TabId; code: string; label: string }[] = [
   { id: 'dashboard', code: '01', label: 'TỔNG QUAN' },

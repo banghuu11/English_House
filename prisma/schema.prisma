@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model UserProfile {
+  id             String         @id @default("default-user")
+  displayName    String         @default("TOEIC 450 Learner")
+  targetScore    Int            @default(450)
+  xp             Int            @default(0)
+  streak         Int            @default(1)
+  lastActiveDate String         @default("")
+  p5Answered     Int            @default(0)
+  p5Correct      Int            @default(0)
+  p2Answered     Int            @default(0)
+  p2Correct      Int            @default(0)
+  dictationDone  Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  masteredVocab  VocabMastery[]
+  mistakes       MistakeRecord[]
+  dailyLogs      DailyLog[]
+}
+
+model VocabMastery {
+  id        String      @id @default(cuid())
+  userId    String
+  vocabId   String
+  createdAt DateTime    @default(now())
+
+  user      UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabId])
+  @@index([userId])
+}
+
+model MistakeRecord {
+  id          String      @id @default(cuid())
+  userId      String
+  questionId  String
+  question    String
+  correctText String
+  hack        String
+  createdAt   DateTime    @default(now())
+
+  user        UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt])
+}
+
+model DailyLog {
+  id        String      @id @default(cuid())
+  userId    String
+  date      String
+  vocab     Int         @default(0)
+  p5        Int         @default(0)
+  p2        Int         @default(0)
+  dictation Int         @default(0)
+  boss      Int         @default(0)
+
+  user      UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}

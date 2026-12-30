@@ -5,7 +5,7 @@ import type { ListeningQuestion, UserProgress } from '@/types/toeic';
 import { LISTENING_DATA } from '@/data/listening';
 import { addMistakeUnique, shuffle } from '@/lib/storage';
 import { cancelSpeech, playBeep, speakText } from '@/lib/audio';
-import { Icon } from './Icons';
+import { Icon } from '@/components/Icons';
 
 interface Part2ViewProps {
   onUpdateProgress: (updater: (prev: UserProgress) => UserProgress) => void;
