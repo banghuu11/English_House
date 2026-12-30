@@ -1,30 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
 import { createDefaultProgress, todayStr } from '@/lib/storage';
 import type { UserProgress } from '@/types/toeic';
-
-const DEFAULT_USER_ID = 'default-user';
 
 export async function GET() {
   if (!prisma) {
     return NextResponse.json({ persisted: false, data: null }, { status: 200 });
   }
 
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return NextResponse.json({ persisted: false, data: null }, { status: 200 });
+  }
+
   try {
     const today = todayStr();
-    const user = await prisma.userProfile.upsert({
-      where: { id: DEFAULT_USER_ID },
-      update: {},
-      create: {
-        id: DEFAULT_USER_ID,
-        lastActiveDate: today
-      },
+    const user = await prisma.userProfile.findUnique({
+      where: { id: sessionUser.id },
       include: {
         masteredVocab: { select: { vocabId: true } },
         mistakes: { orderBy: { createdAt: 'desc' }, take: 30 },
         dailyLogs: { where: { date: today }, take: 1 }
       }
     });
+
+    if (!user) {
+      return NextResponse.json({ persisted: false, data: null }, { status: 200 });
+    }
 
     const dailyLog = user.dailyLogs[0];
     const payload: UserProgress = {
@@ -58,10 +61,7 @@ export async function GET() {
     return NextResponse.json({ persisted: true, data: payload }, { status: 200 });
   } catch (error) {
     console.error('[API GET /api/progress]', error);
-    return NextResponse.json(
-      { persisted: false, error: 'Database unavailable, using local fallback' },
-      { status: 200 }
-    );
+    return NextResponse.json({ persisted: false, data: null }, { status: 200 });
   }
 }
 
@@ -70,25 +70,19 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ persisted: false }, { status: 200 });
   }
 
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return NextResponse.json({ persisted: false }, { status: 200 });
+  }
+
   try {
     const body = (await request.json()) as UserProgress;
     const today = body.daily?.date || todayStr();
 
     await prisma.$transaction(async tx => {
-      await tx.userProfile.upsert({
-        where: { id: DEFAULT_USER_ID },
-        create: {
-          id: DEFAULT_USER_ID,
-          xp: body.xp,
-          streak: body.streak,
-          lastActiveDate: body.lastActiveDate || today,
-          p5Answered: body.p5Answered,
-          p5Correct: body.p5Correct,
-          p2Answered: body.p2Answered,
-          p2Correct: body.p2Correct,
-          dictationDone: body.dictationDone || 0
-        },
-        update: {
+      await tx.userProfile.update({
+        where: { id: sessionUser.id },
+        data: {
           xp: body.xp,
           streak: body.streak,
           lastActiveDate: body.lastActiveDate || today,
@@ -101,9 +95,9 @@ export async function PUT(request: NextRequest) {
       });
 
       await tx.dailyLog.upsert({
-        where: { userId_date: { userId: DEFAULT_USER_ID, date: today } },
+        where: { userId_date: { userId: sessionUser.id, date: today } },
         create: {
-          userId: DEFAULT_USER_ID,
+          userId: sessionUser.id,
           date: today,
           vocab: body.daily?.vocab ?? 0,
           p5: body.daily?.p5 ?? 0,
@@ -123,14 +117,14 @@ export async function PUT(request: NextRequest) {
       if (Array.isArray(body.masteredVocab)) {
         await tx.vocabMastery.deleteMany({
           where: {
-            userId: DEFAULT_USER_ID,
+            userId: sessionUser.id,
             vocabId: { notIn: body.masteredVocab }
           }
         });
         if (body.masteredVocab.length > 0) {
           await tx.vocabMastery.createMany({
             data: body.masteredVocab.map(vocabId => ({
-              userId: DEFAULT_USER_ID,
+              userId: sessionUser.id,
               vocabId
             })),
             skipDuplicates: true
@@ -142,15 +136,15 @@ export async function PUT(request: NextRequest) {
         const keepIds = body.mistakes.map(m => m.id);
         await tx.mistakeRecord.deleteMany({
           where: {
-            userId: DEFAULT_USER_ID,
+            userId: sessionUser.id,
             questionId: { notIn: keepIds }
           }
         });
         for (const m of body.mistakes.slice(0, 30)) {
           await tx.mistakeRecord.upsert({
-            where: { userId_questionId: { userId: DEFAULT_USER_ID, questionId: m.id } },
+            where: { userId_questionId: { userId: sessionUser.id, questionId: m.id } },
             create: {
-              userId: DEFAULT_USER_ID,
+              userId: sessionUser.id,
               questionId: m.id,
               question: m.question,
               correctText: m.correctText,
@@ -177,8 +171,30 @@ export async function DELETE() {
   if (!prisma) {
     return NextResponse.json({ persisted: false, data: createDefaultProgress() }, { status: 200 });
   }
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) {
+    return NextResponse.json({ persisted: false, data: createDefaultProgress() }, { status: 200 });
+  }
   try {
-    await prisma.userProfile.deleteMany({ where: { id: DEFAULT_USER_ID } });
+    const today = todayStr();
+    await prisma.$transaction([
+      prisma.vocabMastery.deleteMany({ where: { userId: sessionUser.id } }),
+      prisma.mistakeRecord.deleteMany({ where: { userId: sessionUser.id } }),
+      prisma.dailyLog.deleteMany({ where: { userId: sessionUser.id } }),
+      prisma.userProfile.update({
+        where: { id: sessionUser.id },
+        data: {
+          xp: 0,
+          streak: 1,
+          lastActiveDate: today,
+          p5Answered: 0,
+          p5Correct: 0,
+          p2Answered: 0,
+          p2Correct: 0,
+          dictationDone: 0
+        }
+      })
+    ]);
     return NextResponse.json({ persisted: true, data: createDefaultProgress() }, { status: 200 });
   } catch (error) {
     console.error('[API DELETE /api/progress]', error);

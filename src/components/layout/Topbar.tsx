@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { LogIn, LogOut, User } from 'lucide-react';
 import type { AmbientModeId, ThemeKey } from '@/types/toeic';
+import type { AuthUser } from '@/lib/auth';
 import { AMBIENT_MODES, playBeep } from '@/lib/audio';
 import { Icon } from '@/components/Icons';
 
@@ -15,6 +18,7 @@ const THEMES: { key: ThemeKey; title: string; swatch: string }[] = [
 ];
 
 interface TopbarProps {
+  user: AuthUser | null;
   rank: string;
   estScore: number;
   streak: number;
@@ -27,9 +31,11 @@ interface TopbarProps {
   onToggleMech: () => void;
   onToggleZen: () => void;
   onPomoComplete: () => void;
+  onLogout: () => void;
 }
 
 export function Topbar({
+  user,
   rank,
   estScore,
   streak,
@@ -41,7 +47,8 @@ export function Topbar({
   onCycleAmbient,
   onToggleMech,
   onToggleZen,
-  onPomoComplete
+  onPomoComplete,
+  onLogout
 }: TopbarProps) {
   const [pomoModeIdx, setPomoModeIdx] = useState(0);
   const [pomoSeconds, setPomoSeconds] = useState(POMO_MODES[0] * 60);
@@ -176,7 +183,9 @@ export function Topbar({
       <div className="topbar-right">
         <div className="stat-pill">
           <span className="stat-k">TARGET</span>
-          <span className="stat-v accent">{estScore} / 450</span>
+          <span className="stat-v accent">
+            {estScore} / {user?.targetScore ?? 450}
+          </span>
         </div>
         <div className="stat-pill">
           <span className="stat-k">STREAK</span>
@@ -184,6 +193,33 @@ export function Topbar({
             <Icon name="flame" className="accent" /> {streak}
           </span>
         </div>
+
+        {user ? (
+          <div className="flex items-center gap-2 pl-2 border-l border-[var(--border)]">
+            <span className="chip-btn active cursor-default" title={user.email}>
+              <User className="ico ico-sm" />
+              <span className="max-w-[110px] truncate">{user.displayName}</span>
+            </span>
+            <button
+              className="icon-btn"
+              type="button"
+              onClick={onLogout}
+              title="Đăng xuất"
+            >
+              <LogOut className="ico ico-sm" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 pl-2 border-l border-[var(--border)]">
+            <Link href="/login" className="chip-btn no-underline">
+              <LogIn className="ico ico-sm" />
+              <span>ĐĂNG NHẬP</span>
+            </Link>
+            <Link href="/register" className="btn-primary py-1.5 px-3 text-[11px] no-underline">
+              ĐĂNG KÝ
+            </Link>
+          </div>
+        )}
       </div>
     </header>
   );

@@ -7,7 +7,9 @@ datasource db {
 }
 
 model UserProfile {
-  id             String         @id @default("default-user")
+  id             String         @id @default(cuid())
+  email          String         @unique
+  passwordHash   String
   displayName    String         @default("TOEIC 450 Learner")
   targetScore    Int            @default(450)
   xp             Int            @default(0)

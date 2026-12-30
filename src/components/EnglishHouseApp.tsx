@@ -19,6 +19,7 @@ import {
   stopAmbient
 } from '@/lib/audio';
 import { useToeicProgress } from '@/hooks/useToeicProgress';
+import { useAuth } from '@/hooks/useAuth';
 import { Topbar } from '@/components/layout/Topbar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { DashboardView } from '@/components/features/DashboardView';
@@ -37,6 +38,7 @@ const THEME_NAMES: Record<ThemeKey, string> = {
 };
 
 export function EnglishHouseApp() {
+  const { user, logout } = useAuth();
   const { progress, dbConnected, hydrated, updateProgress, resetAllProgress } = useToeicProgress();
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [theme, setTheme] = useState<ThemeKey>('cyber');
@@ -178,6 +180,7 @@ export function EnglishHouseApp() {
       style={{ opacity: hydrated ? 1 : 0, transition: 'opacity 0.2s ease' }}
     >
       <Topbar
+        user={user}
         rank={rank}
         estScore={estScore}
         streak={progress.streak}
@@ -189,6 +192,10 @@ export function EnglishHouseApp() {
         onCycleAmbient={handleCycleAmbient}
         onToggleMech={handleToggleMech}
         onToggleZen={handleToggleZen}
+        onLogout={async () => {
+          await logout();
+          showToast('Đã đăng xuất tài khoản');
+        }}
         onPomoComplete={() => {
           updateProgress(prev => ({ ...prev, xp: prev.xp + 30 }));
           spawnXpFloat('+30 XP');
