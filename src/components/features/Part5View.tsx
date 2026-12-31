@@ -6,6 +6,7 @@ import { GRAMMAR_DATA } from '@/data/grammar';
 import { addMistakeUnique, shuffle } from '@/lib/storage';
 import { playBeep, speakText } from '@/lib/audio';
 import { Icon } from '@/components/Icons';
+import { CozySelect } from '@/components/ui/CozySelect';
 
 const P5_CATEGORY_TIPS: Record<string, string> = {
   'Từ loại (Word Form)':
@@ -137,142 +138,111 @@ export function Part5View({ onUpdateProgress, onToast, onXpFloat }: Part5ViewPro
 
   return (
     <section className="tab-panel active">
-      <div className="panel-header">
-        <div>
-          <div className="mono-label accent">MODULE 03 // ĂN ĐIỂM NHANH 5 GIÂY</div>
-          <h2>BẮN TỈA PART 5</h2>
-        </div>
-        <div className="audio-controls">
-          <button
-            className="chip-btn"
-            type="button"
-            onClick={e => {
-              e.currentTarget.blur();
-              setDeck(d => shuffle(d));
-              setIdx(0);
-              setChosen(null);
-              onToast(`Đã trộn ngẫu nhiên ${deck.length} câu Part 5!`);
-            }}
-          >
-            <Icon name="shuffle" />
-            <span>TRỘN CÂU</span>
-          </button>
-          <div className="combo-box">
-            <span className="mono-label">COMBO</span>
-            <span className={`combo-val ${comboPop ? 'anim-pop' : ''}`}>x{combo}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="filter-bar">
-        {categories.map(c => (
-          <button
-            key={c}
-            type="button"
-            className={`filter-pill ${category === c ? 'active' : ''}`}
-            onClick={() => {
-              setCategory(c);
-              setDeck(c === 'Tất cả' ? shuffle(GRAMMAR_DATA) : shuffle(GRAMMAR_DATA.filter(g => g.category === c)));
-              setIdx(0);
-              setChosen(null);
-            }}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-
-      <div className="quiz-card">
-        <div className="quiz-meta">
-          <span className="topic-tag">{q.category}</span>
-          <span className="mono-label">
-            CÂU {(idx % deck.length) + 1} / {deck.length}
-          </span>
-        </div>
-
-        <p className="quiz-question">{q.question}</p>
-
-        <div className="options-grid">
-          {q.options.map((opt, i) => {
-            const cls = locked
-              ? i === q.answer
-                ? 'correct'
-                : i === chosen
-                  ? 'wrong anim-shake'
-                  : ''
-              : '';
-            return (
-              <button
-                key={opt}
-                type="button"
-                disabled={locked}
-                className={`opt-btn ${cls}`}
-                onClick={() => answer(i)}
-              >
-                {opt}
-              </button>
-            );
-          })}
-        </div>
-
-        {locked && (
-          <div className="explanation-box">
-            <div
-              className="explain-title"
-              style={{ color: chosen === q.answer ? 'var(--accent)' : 'var(--crimson)' }}
-            >
-              {chosen === q.answer ? (
-                <>
-                  <Icon name="check" /> CHUẨN XÁC! (COMBO x{combo}) — MẸO GIẢI 5 GIÂY
-                </>
-              ) : (
-                <>
-                  <Icon name="x" /> DÍNH BẪY RỒI — ĐÃ LƯU VÀO SỔ TAY LỖI SAI
-                </>
-              )}
-            </div>
-            <div className="p5-filled-sentence">
-              <span className="mono-label" style={{ display: 'block', marginBottom: 4 }}>
-                CÂU HOÀN CHỈNH
-              </span>
-              <span dangerouslySetInnerHTML={{ __html: filledHtml }} />
-            </div>
-            <p className="p5-explain-body">
-              <strong style={{ color: 'var(--accent)' }}>Giải thích dễ hiểu:</strong> {q.hack}
-            </p>
-            <div className="audio-btn-group" style={{ justifyContent: 'flex-start' }}>
-              <button className="btn-primary" type="button" onClick={nextQuestion}>
-                CÂU TIẾP THEO (ENTER) <Icon name="arrow-right" />
-              </button>
-              <button
-                className="chip-btn cyan-btn"
-                type="button"
-                onClick={e => {
-                  e.currentTarget.blur();
-                  speakCorrectSentence();
-                }}
-              >
-                <Icon name="volume" /> NGHE CÂU ĐÚNG
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="p5-tip-card">
-          <div className="p5-tip-head">
-            <span className="mono-label stat-inline">
-              <Icon name="lightbulb" /> BÍ KÍP CHUYÊN ĐỀ
+      <div className="cozy-compact-wrap">
+        <div className="cozy-toolbar">
+          <div className="flex items-center gap-2">
+            <CozySelect
+              ariaLabel="Chọn chủ điểm Part 5"
+              value={category}
+              options={categories}
+              onChange={c => {
+                setCategory(c);
+                setDeck(
+                  c === 'Tất cả'
+                    ? shuffle(GRAMMAR_DATA)
+                    : shuffle(GRAMMAR_DATA.filter(g => g.category === c))
+                );
+                setIdx(0);
+                setChosen(null);
+              }}
+            />
+            <span className="cozy-count-pill">
+              Câu {(idx % deck.length) + 1} / {deck.length}
             </span>
-            <span className="mono-label">{q.category}</span>
           </div>
-          <div
-            className="p5-tip-body"
-            dangerouslySetInnerHTML={{
-              __html:
-                P5_CATEGORY_TIPS[q.category] ||
-                'Đọc kỹ từ đứng ngay trước và ngay sau chỗ trống để xác định cấu trúc câu.'
-            }}
-          />
+
+          <div className="flex items-center gap-1.5">
+            <span className={`cozy-count-pill ${comboPop ? 'anim-pop' : ''}`}>
+              Combo x{combo}
+            </span>
+            <button
+              className="cozy-mini-btn"
+              type="button"
+              onClick={e => {
+                e.currentTarget.blur();
+                setDeck(d => shuffle(d));
+                setIdx(0);
+                setChosen(null);
+                onToast(`Đã trộn ${deck.length} câu Part 5!`);
+              }}
+            >
+              <Icon name="shuffle" className="ico-sm" />
+              <span>Trộn</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="cozy-flashcard-box">
+          <p className="mb-3 text-sm font-bold leading-snug text-[var(--text)]">{q.question}</p>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {q.options.map((opt, i) => {
+              const cls = locked
+                ? i === q.answer
+                  ? 'correct'
+                  : i === chosen
+                    ? 'wrong anim-shake'
+                    : ''
+                : '';
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={locked}
+                  className={`opt-btn !py-2 !px-3 !text-xs ${cls}`}
+                  onClick={() => answer(i)}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+
+          {locked && (
+            <div className="mt-3 rounded-2xl bg-[var(--surface-2)] p-3 text-xs">
+              <div
+                className="mb-1 flex items-center gap-1 font-bold"
+                style={{ color: chosen === q.answer ? 'var(--accent)' : 'var(--crimson)' }}
+              >
+                {chosen === q.answer ? (
+                  <>
+                    <Icon name="check" className="ico-sm" /> Chuẩn xác! (Combo x{combo})
+                  </>
+                ) : (
+                  <>
+                    <Icon name="x" className="ico-sm" /> Chưa đúng — đã lưu sổ lỗi sai
+                  </>
+                )}
+              </div>
+              <p className="mb-1 text-[var(--text)]" dangerouslySetInnerHTML={{ __html: filledHtml }} />
+              <p className="mb-2 text-[var(--muted)]">{q.hack}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button className="btn-primary !px-3 !py-1.5 !text-xs" type="button" onClick={nextQuestion}>
+                  Câu tiếp (Enter) <Icon name="arrow-right" className="ico-sm" />
+                </button>
+                <button
+                  className="cozy-mini-btn is-accent"
+                  type="button"
+                  onClick={e => {
+                    e.currentTarget.blur();
+                    speakCorrectSentence();
+                  }}
+                >
+                  <Icon name="volume" className="ico-sm" /> Nghe câu đúng
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>

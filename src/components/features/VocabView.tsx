@@ -7,6 +7,7 @@ import { shuffle } from '@/lib/storage';
 import { cancelSpeech, playBeep, speakText } from '@/lib/audio';
 import { annotateSentence, formatPosBadge, isMeaningCorrect } from '@/lib/matching';
 import { Icon } from '@/components/Icons';
+import { CozySelect } from '@/components/ui/CozySelect';
 
 interface VocabViewProps {
   progress: UserProgress;
@@ -292,176 +293,157 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
 
   return (
     <section className="tab-panel active">
-      <div className="panel-header">
-        <div>
-          <div className="mono-label accent">MODULE 02 // FLASHCARD TỐC ĐỘ CAO</div>
-          <h2>TỪ VỰNG CỐT LÕI 450</h2>
-        </div>
-        <div className="filter-bar">
-          {topics.map(t => (
-            <button
-              key={t}
-              type="button"
-              className={`filter-pill ${topic === t ? 'active' : ''}`}
-              onClick={() => selectTopic(t)}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="cozy-compact-wrap">
+        {/* Single compact cloud toolbar */}
+        <div className="cozy-toolbar">
+          <div className="flex items-center gap-2">
+            <CozySelect
+              ariaLabel="Chọn chủ đề từ vựng"
+              value={topic}
+              options={topics}
+              onChange={selectTopic}
+            />
+            <span className="cozy-count-pill">
+              {(idx % deck.length) + 1} / {deck.length}
+              {isMastered ? ' · ✓' : ''}
+            </span>
+          </div>
 
-      <div className="vocab-workspace">
-        <div className="vocab-progress-row">
-          <span className="mono-label">
-            THẺ {(idx % deck.length) + 1} / {deck.length}
-            {isMastered ? ' • ✓ ĐÃ THUỘC' : ''}
-          </span>
-          <div className="audio-controls">
+          <div className="flex items-center gap-1.5">
             <button
-              className="chip-btn"
+              className="cozy-mini-btn"
               type="button"
               onClick={e => {
                 e.currentTarget.blur();
                 setDeck(d => shuffle(d));
                 setIdx(0);
                 resetCardState();
-                onToast(`Đã trộn ngẫu nhiên ${deck.length} thẻ!`);
+                onToast(`Đã trộn ${deck.length} thẻ!`);
               }}
+              title="Trộn thẻ"
             >
-              <Icon name="shuffle" />
-              <span>TRỘN THẺ</span>
+              <Icon name="shuffle" className="ico-sm" />
+              <span>Trộn</span>
             </button>
             <button
-              className="chip-btn"
+              className="cozy-mini-btn"
               type="button"
               onClick={e => {
                 e.currentTarget.blur();
                 setSpeed(s => (s === 1.0 ? 0.8 : 1.0));
               }}
+              title="Đổi tốc độ đọc"
             >
-              <Icon name="gauge" />
-              <span>TỐC ĐỘ: {speed.toFixed(1)}x</span>
+              <Icon name="gauge" className="ico-sm" />
+              <span>{speed.toFixed(1)}x</span>
             </button>
             <button
-              className="chip-btn cyan-btn"
+              className="cozy-mini-btn is-accent"
               type="button"
               onClick={e => {
                 e.currentTarget.blur();
                 speakCurrentFace();
               }}
+              title="Nghe phát âm (R)"
             >
-              <Icon name="volume" />
-              <span>NGHE (R)</span>
+              <Icon name="volume" className="ico-sm" />
+              <span>Nghe</span>
             </button>
           </div>
         </div>
 
+        {/* Compact cloud flashcard */}
         <div
-          className="flashcard-stage"
+          className="cozy-flashcard-box"
           onClick={e => {
             const el = e.target as HTMLElement;
             if (el.closest('button') || el.closest('form') || el.closest('input')) return;
             flipCard();
           }}
         >
-          <div className={`flashcard ${flipped ? 'flipped' : ''}`}>
-            <div className="flashcard-face flashcard-front">
-              <span className="topic-tag">{current.topic}</span>
-              <div className="fc-word">{current.word}</div>
-              <div className="fc-ipa">{current.ipa}</div>
-              <div className={`fc-type ${pos.cls}`}>{pos.label}</div>
+          {!flipped ? (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="topic-tag !mb-0">{current.topic}</span>
+                <span className={`fc-type !mb-0 ${pos.cls}`}>{pos.label}</span>
+              </div>
 
-              <form className="fc-input-row" onSubmit={handleCheck} autoComplete="off">
+              <div className="flex flex-wrap items-baseline justify-center gap-2.5">
+                <span className="text-2xl font-extrabold tracking-tight text-[var(--text)]">
+                  {current.word}
+                </span>
+                <span className="font-mono text-xs text-[var(--muted)]">{current.ipa}</span>
+              </div>
+
+              <form
+                className="mt-1 flex w-full max-w-md items-center gap-2"
+                onSubmit={handleCheck}
+                autoComplete="off"
+              >
                 <input
                   ref={inputRef}
                   type="text"
-                  className={`fc-input ${status === 'ok' ? 'is-correct' : ''} ${status === 'err' ? 'is-wrong' : ''} ${shake ? 'anim-shake' : ''}`}
+                  className={`fc-input !py-2 !text-sm ${status === 'ok' ? 'is-correct' : ''} ${status === 'err' ? 'is-wrong' : ''} ${shake ? 'anim-shake' : ''}`}
                   value={inputVal}
                   disabled={checked}
                   onChange={e => setInputVal(e.target.value)}
-                  placeholder="Gõ nghĩa tiếng Việt (có hoặc không dấu)..."
+                  placeholder="Gõ nghĩa tiếng Việt..."
                 />
-                <button type="submit" className="btn-primary fc-submit-btn">
-                  KIỂM TRA
+                <button type="submit" className="btn-primary !px-4 !py-2 !text-xs shrink-0">
+                  Kiểm tra
                 </button>
               </form>
 
-              <div className={`fc-feedback ${status === 'ok' ? 'ok' : status === 'err' ? 'err' : ''}`}>
-                {status === 'ok' && (
-                  <>
-                    <Icon name="check" /> CHUẨN XÁC! &quot;{current.meaning}&quot; (+10 XP)
-                  </>
-                )}
-                {status === 'err' && (
-                  <>
-                    <Icon name="x" /> Chưa khớp! Đáp án: <strong>{current.meaning}</strong>{' '}
-                    <button type="button" className="override-btn" onClick={handleOverride}>
-                      Nghĩa tương đương
-                    </button>
-                  </>
-                )}
-              </div>
-              <div className="fc-hint">
-                Nhấn <kbd>Enter</kbd> để chấm / nghe • <kbd>Space</kbd> hoặc chạm thẻ để lật nghĩa
-              </div>
+              {status !== 'idle' && (
+                <div className={`fc-feedback !min-h-0 !mt-0 text-xs ${status === 'ok' ? 'ok' : 'err'}`}>
+                  {status === 'ok' ? (
+                    <>
+                      <Icon name="check" className="ico-sm" /> Chuẩn xác! &quot;{current.meaning}&quot; (+10 XP)
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="x" className="ico-sm" /> Đáp án: <strong>{current.meaning}</strong>{' '}
+                      <button type="button" className="override-btn" onClick={handleOverride}>
+                        Đúng nghĩa
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="text-lg font-extrabold text-[var(--accent)]">{current.meaning}</span>
+                <span className="text-xs font-semibold text-[var(--muted)]">({current.word})</span>
+              </div>
 
-            <div className="flashcard-face flashcard-back">
-              <span className="topic-tag">{current.topic}</span>
-              <div className="fc-meaning">{current.meaning}</div>
-              <div className="fc-example-box">
-                <div className="fc-en">
-                  {annotatedTokens.map((tok, i) => (
-                    <span
-                      key={`${tok.word}-${i}`}
-                      className={`w-tok ${tok.cls} ${tok.isTarget ? 'is-target' : ''}`}
-                    >
-                      <span className="w-txt">{tok.word}</span>
-                      <span className="w-pos">{tok.tag}</span>
-                    </span>
-                  ))}
-                </div>
-                <div className="pos-legend">
-                  <span><i style={{ background: '#c8ff00' }} />Động từ</span>
-                  <span><i style={{ background: '#38bdf8' }} />Danh từ</span>
-                  <span><i style={{ background: '#fbbf24' }} />Tính từ</span>
-                  <span><i style={{ background: '#c084fc' }} />Trạng từ</span>
-                  <span><i style={{ background: '#fb923c' }} />Giới/Liên từ</span>
-                </div>
-                <p className="fc-vi">{current.viExample}</p>
+              <div className="fc-en !text-sm">
+                {annotatedTokens.map((tok, i) => (
+                  <span
+                    key={`${tok.word}-${i}`}
+                    className={`w-tok ${tok.cls} ${tok.isTarget ? 'is-target' : ''}`}
+                  >
+                    <span className="w-txt">{tok.word}</span>
+                    <span className="w-pos">{tok.tag}</span>
+                  </span>
+                ))}
               </div>
-              <button
-                className="chip-btn cyan-btn"
-                type="button"
-                onClick={e => {
-                  e.stopPropagation();
-                  e.currentTarget.blur();
-                  speakText(current.example, speed);
-                }}
-              >
-                <Icon name="volume" />
-                <span>NGHE CÂU VÍ DỤ (ENTER)</span>
-              </button>
-              <div className="fc-hint">
-                Nhấn <kbd>Enter</kbd> để nghe ví dụ • <kbd>→</kbd> hoặc <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> để qua từ tiếp
-              </div>
+              <p className="text-xs italic text-[var(--muted)]">{current.viExample}</p>
             </div>
-          </div>
+          )}
         </div>
 
-        <div className="srs-actions">
-          <button className="srs-btn srs-hard" type="button" onClick={() => rateVocab('hard')}>
-            <kbd>1</kbd> QUÊN / KHÓ
-            <span>Ôn lại sớm</span>
+        {/* Compact SRS pills */}
+        <div className="cozy-srs-row">
+          <button className="cozy-srs-pill is-hard" type="button" onClick={() => rateVocab('hard')}>
+            <kbd>1</kbd> Quên / Khó
           </button>
-          <button className="srs-btn srs-good" type="button" onClick={() => rateVocab('good')}>
-            <kbd>2</kbd> HƠI NHỚ
-            <span>+5 XP</span>
+          <button className="cozy-srs-pill is-good" type="button" onClick={() => rateVocab('good')}>
+            <kbd>2</kbd> Hơi nhớ (+5)
           </button>
-          <button className="srs-btn srs-easy" type="button" onClick={() => rateVocab('easy')}>
-            <kbd>3</kbd> THUỘC LÀU
-            <span>Đánh dấu xong (+10 XP)</span>
+          <button className="cozy-srs-pill is-easy" type="button" onClick={() => rateVocab('easy')}>
+            <kbd>3</kbd> Thuộc làu (+10)
           </button>
         </div>
       </div>

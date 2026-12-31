@@ -1,55 +1,47 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { AmbientModeId, TabId, ThemeKey } from '@/types/toeic';
+import type { TabId, ThemeKey } from '@/types/toeic';
 import {
   calcEstimatedScore,
-  DAILY_QUOTES,
-  getRank,
-  MECH_KEY,
   SIDEBAR_KEY,
   THEME_KEY
 } from '@/lib/storage';
 import {
-  AMBIENT_MODES,
   cancelSpeech,
-  pickEnglishVoice,
-  playMechKey,
-  startAmbient,
-  stopAmbient
+  pickEnglishVoice
 } from '@/lib/audio';
 import { useToeicProgress } from '@/hooks/useToeicProgress';
 import { useAuth } from '@/hooks/useAuth';
 import { Topbar } from '@/components/layout/Topbar';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { DashboardView } from '@/components/features/DashboardView';
 import { VocabView } from '@/components/features/VocabView';
 import { Part5View } from '@/components/features/Part5View';
 import { Part2View } from '@/components/features/Part2View';
 import { DictationView } from '@/components/features/DictationView';
 import { BossView } from '@/components/features/BossView';
-import { LibraryView } from '@/components/features/LibraryView';
+import { WorldBackground, type WorldBackgroundHandle } from '@/components/world/WorldBackground';
+import type { TimeOfDay, WorldMode } from '@/world/types';
 
 const THEME_NAMES: Record<ThemeKey, string> = {
-  cyber: 'Cyber Lime',
-  samurai: 'Blood Samurai',
-  matrix: 'Matrix Hacker',
-  synthwave: 'Synthwave Night'
+  cyber: 'Vườn Sáng',
+  samurai: 'Hoàng Hôn',
+  matrix: 'Hồ Xanh',
+  synthwave: 'Đêm Sao'
 };
 
 export function EnglishHouseApp() {
   const { user, logout } = useAuth();
-  const { progress, dbConnected, hydrated, updateProgress, resetAllProgress } = useToeicProgress();
-  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const { progress, hydrated, updateProgress, resetAllProgress } = useToeicProgress();
+  const [activeTab, setActiveTab] = useState<TabId>('vocab');
   const [theme, setTheme] = useState<ThemeKey>('cyber');
-  const [ambientIdx, setAmbientIdx] = useState(0);
-  const [mechSoundOn, setMechSoundOn] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [zenMode, setZenMode] = useState(false);
-  const [dailyQuote, setDailyQuote] = useState(DAILY_QUOTES[0]);
   const [toast, setToast] = useState('');
   const [xpFloats, setXpFloats] = useState<{ id: number; label: string }[]>([]);
+  const [worldMode, setWorldMode] = useState<WorldMode>('idle');
+  const [worldTime, setWorldTime] = useState<TimeOfDay>('morning');
 
+  const worldRef = useRef<WorldBackgroundHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const floatIdRef = useRef(0);
 
@@ -62,6 +54,7 @@ export function EnglishHouseApp() {
   const spawnXpFloat = useCallback((label: string) => {
     const id = ++floatIdRef.current;
     setXpFloats(prev => [...prev, { id, label }]);
+    worldRef.current?.triggerReward();
     window.setTimeout(() => {
       setXpFloats(prev => prev.filter(x => x.id !== id));
     }, 920);
@@ -73,80 +66,47 @@ export function EnglishHouseApp() {
       setTheme(savedTheme);
       if (savedTheme === 'cyber') document.documentElement.removeAttribute('data-theme');
       else document.documentElement.setAttribute('data-theme', savedTheme);
+      setWorldTime(
+        savedTheme === 'samurai' ? 'sunset' : savedTheme === 'synthwave' ? 'night' : 'morning'
+      );
     }
-    setMechSoundOn(localStorage.getItem(MECH_KEY) !== 'off');
     setSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY) === 'hidden');
-    setDailyQuote(DAILY_QUOTES[Math.floor(Math.random() * DAILY_QUOTES.length)]);
     if (window.speechSynthesis) {
       window.speechSynthesis.onvoiceschanged = pickEnglishVoice;
     }
     return () => {
-      stopAmbient();
       cancelSpeech();
     };
   }, []);
 
   const handleThemeChange = useCallback(
     (nextTheme: ThemeKey) => {
-      playMechKey(mechSoundOn, true);
       setTheme(nextTheme);
       localStorage.setItem(THEME_KEY, nextTheme);
       if (nextTheme === 'cyber') document.documentElement.removeAttribute('data-theme');
       else document.documentElement.setAttribute('data-theme', nextTheme);
-      showToast(`Theme: ${THEME_NAMES[nextTheme]}`);
+      setWorldTime(
+        nextTheme === 'samurai' ? 'sunset' : nextTheme === 'synthwave' ? 'night' : 'morning'
+      );
+      showToast(`Giao diện: ${THEME_NAMES[nextTheme]}`);
     },
-    [mechSoundOn, showToast]
+    [showToast]
   );
 
-  const handleCycleAmbient = useCallback(() => {
-    const nextIdx = (ambientIdx + 1) % AMBIENT_MODES.length;
-    setAmbientIdx(nextIdx);
-    const mode = AMBIENT_MODES[nextIdx];
-    if (mode.id === 'off') {
-      stopAmbient();
-      showToast('Đã tắt âm thanh nền');
-    } else {
-      startAmbient(mode.id as AmbientModeId);
-      showToast(`Âm thanh tập trung: ${mode.label}`);
-    }
-  }, [ambientIdx, showToast]);
-
-  const handleToggleMech = useCallback(() => {
-    setMechSoundOn(prev => {
-      const next = !prev;
-      localStorage.setItem(MECH_KEY, next ? 'on' : 'off');
-      if (next) playMechKey(true, true);
-      showToast(next ? 'Đã bật tiếng gõ Phím cơ' : 'Đã tắt tiếng gõ Phím cơ');
-      return next;
-    });
-  }, [showToast]);
-
   const handleToggleSidebar = useCallback(() => {
-    playMechKey(mechSoundOn, false);
-    if (zenMode) {
-      setZenMode(false);
-      setSidebarCollapsed(false);
-      localStorage.setItem(SIDEBAR_KEY, 'shown');
-      return;
-    }
     setSidebarCollapsed(prev => {
       const next = !prev;
       localStorage.setItem(SIDEBAR_KEY, next ? 'hidden' : 'shown');
       return next;
     });
-  }, [mechSoundOn, zenMode]);
-
-  const handleToggleZen = useCallback(() => {
-    setZenMode(prev => {
-      const next = !prev;
-      showToast(next ? 'ZEN MODE: Đã khóa xao nhãng!' : 'Đã thoát Zen Mode');
-      return next;
-    });
-  }, [showToast]);
+  }, []);
 
   const handleSelectTab = useCallback((tab: TabId) => {
     cancelSpeech();
     setActiveTab(tab);
+    if (tab !== 'dashboard' && tab !== 'library') {
+      setWorldMode('working');
+    }
   }, []);
 
   const handleResetProgress = useCallback(async () => {
@@ -158,40 +118,35 @@ export function EnglishHouseApp() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) {
-        playMechKey(mechSoundOn, e.key === 'Enter' || e.code === 'Space' || e.key === 'Backspace');
-      }
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      const k = e.key.toLowerCase();
-      if (k === 'z') handleToggleZen();
-      else if (k === 'b' && activeTab !== 'part5') handleToggleSidebar();
+      if (e.key.toLowerCase() === 'b' && activeTab !== 'part5') handleToggleSidebar();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, mechSoundOn, handleToggleSidebar, handleToggleZen]);
+  }, [activeTab, handleToggleSidebar]);
 
   const estScore = calcEstimatedScore(progress);
-  const rank = getRank(estScore);
 
   return (
-    <div
-      className={`app-root ${zenMode ? 'zen-mode' : ''} ${sidebarCollapsed ? 'sidebar-hidden' : ''}`}
-      style={{ opacity: hydrated ? 1 : 0, transition: 'opacity 0.2s ease' }}
-    >
+    <>
+      <WorldBackground
+        ref={worldRef}
+        mode={worldMode}
+        timeOfDay={worldTime}
+        focusBlur={false}
+      />
+      <div
+        className={`app-root cozy-world-active ${sidebarCollapsed ? 'sidebar-hidden' : ''}`}
+        style={{ opacity: hydrated ? 1 : 0, transition: 'opacity 0.2s ease' }}
+      >
       <Topbar
         user={user}
-        rank={rank}
         estScore={estScore}
         streak={progress.streak}
         theme={theme}
-        ambientMode={AMBIENT_MODES[ambientIdx].id}
-        mechSoundOn={mechSoundOn}
-        zenMode={zenMode}
         onChangeTheme={handleThemeChange}
-        onCycleAmbient={handleCycleAmbient}
-        onToggleMech={handleToggleMech}
-        onToggleZen={handleToggleZen}
+        onPomoToggle={running => setWorldMode(running ? 'working' : 'idle')}
         onLogout={async () => {
           await logout();
           showToast('Đã đăng xuất tài khoản');
@@ -199,7 +154,7 @@ export function EnglishHouseApp() {
         onPomoComplete={() => {
           updateProgress(prev => ({ ...prev, xp: prev.xp + 30 }));
           spawnXpFloat('+30 XP');
-          showToast('Hoàn thành phiên Focus! +30 XP');
+          showToast('Hoàn thành phiên học! +30 XP');
         }}
       />
 
@@ -208,20 +163,12 @@ export function EnglishHouseApp() {
           activeTab={activeTab}
           collapsed={sidebarCollapsed}
           mistakeCount={progress.mistakes.length}
-          dailyQuote={dailyQuote}
           onSelectTab={handleSelectTab}
           onToggleCollapse={handleToggleSidebar}
           onResetProgress={handleResetProgress}
         />
 
         <main className="main-content">
-          {activeTab === 'dashboard' && (
-            <DashboardView
-              progress={progress}
-              dbConnected={dbConnected}
-              onJump={handleSelectTab}
-            />
-          )}
           {activeTab === 'vocab' && (
             <VocabView
               progress={progress}
@@ -258,7 +205,6 @@ export function EnglishHouseApp() {
               onToast={showToast}
             />
           )}
-          {activeTab === 'library' && <LibraryView />}
         </main>
       </div>
 
@@ -269,6 +215,7 @@ export function EnglishHouseApp() {
           {f.label}
         </div>
       ))}
-    </div>
+      </div>
+    </>
   );
 }

@@ -24,11 +24,11 @@ export function DashboardView({ progress, dbConnected, onJump }: DashboardViewPr
   const p2Acc = progress.p2Answered ? Math.round((progress.p2Correct / progress.p2Answered) * 100) : 0;
 
   const missions = [
-    { title: 'Ôn 10 thẻ Từ vựng 450', cur: progress.daily.vocab, target: 10 },
-    { title: 'Bắn tỉa 8 câu Part 5', cur: progress.daily.p5, target: 8 },
-    { title: 'Luyện nghe 4 câu Part 2', cur: progress.daily.p2, target: 4 },
+    { title: 'Ôn 10 thẻ Từ vựng cốt lõi', cur: progress.daily.vocab, target: 10 },
+    { title: 'Luyện 8 câu ngữ pháp Part 5', cur: progress.daily.p5, target: 8 },
+    { title: 'Nghe phản xạ 4 câu Part 2', cur: progress.daily.p2, target: 4 },
     { title: 'Chép chính tả 5 câu Listening', cur: progress.daily.dictation || 0, target: 5 },
-    { title: 'Thắng 1 trận Đấu Boss 450', cur: progress.daily.boss, target: 1 }
+    { title: 'Hoàn thành 1 thử thách Tổng hợp', cur: progress.daily.boss, target: 1 }
   ];
 
   return (
@@ -36,27 +36,27 @@ export function DashboardView({ progress, dbConnected, onJump }: DashboardViewPr
       <Card className="hero-card">
         <div className="hero-info">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="mono-label accent">MISSION // CHINH PHỤC TOEIC 450</span>
+            <span className="mono-label accent">HÀNH TRÌNH // TOEIC 450 NHẸ NHÀNG</span>
             <Badge variant={dbConnected ? 'default' : 'outline'}>
               <Icon name="database" className="ico-sm" />
-              {dbConnected ? 'PostgreSQL Synced' : 'Local Cache'}
+              {dbConnected ? 'Đã đồng bộ Cloud' : 'Lưu cục bộ'}
             </Badge>
           </div>
           <h1>
-            KHÔNG XAO NHÃNG.
+            HỌC NHẸ NHÀNG.
             <br />
-            CÀY ĐÚNG TRỌNG TÂM.
+            TIẾN BỘ MỖI NGÀY.
           </h1>
           <p className="hero-sub">
-            Để vượt <strong>450 TOEIC</strong> nhanh nhất: ăn trọn <strong>Từ vựng cốt lõi</strong>,{' '}
-            <strong>Part 5 (Từ loại / Thì / Giới từ)</strong> và <strong>Part 2 (Nghe câu hỏi Wh-)</strong>. Không lan man.
+            Mỗi khi bạn bắt đầu học <strong>Từ vựng</strong>, <strong>Part 5</strong> hay{' '}
+            <strong>Nghe Part 2</strong>, người bạn nhỏ phía sau sẽ tự chèo thuyền trồng cây, câu cá &amp; hái lượm cùng bạn.
           </p>
           <div className="hero-actions">
             <Button onClick={() => onJump('vocab')}>
-              <Icon name="zap" /> CÀY TỪ VỰNG NGAY
+              <Icon name="zap" /> HỌC TỪ VỰNG NGAY
             </Button>
             <Button variant="secondary" onClick={() => onJump('part5')}>
-              <Icon name="target" /> BẮN TỈA PART 5
+              <Icon name="target" /> LUYỆN PART 5
             </Button>
             <Button variant="secondary" onClick={() => onJump('part2')}>
               <Icon name="headphones" /> NGHE PART 2
@@ -75,8 +75,8 @@ export function DashboardView({ progress, dbConnected, onJump }: DashboardViewPr
           <Progress value={pct} markerPercent={75} />
           <div className="score-meta">
             {diff <= 0
-              ? 'ĐÃ ĐẠT CHUẨN 450 TOEIC! Tiếp tục giữ phong độ và làm Boss Fight.'
-              : `Còn cách mục tiêu ${diff} điểm — Bật Zen Mode lên và cày đúng trọng tâm!`}
+              ? 'Tuyệt vời! Bạn đã đạt mốc 450 TOEIC — tiếp tục giữ chuỗi ngày học thật vui nhé.'
+              : `Còn cách mục tiêu ${diff} điểm — cứ học chậm rãi mỗi ngày một chút là tới nơi!`}
           </div>
         </div>
       </Card>

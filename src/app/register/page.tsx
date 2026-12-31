@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { registerAccount } from '@/services/authService';
+import { WorldBackground } from '@/components/world/WorldBackground';
 
 const TARGETS = [450, 600, 750];
 
@@ -62,16 +63,17 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)]">
-      <div className="w-full max-w-md space-y-5">
+    <div className="relative min-h-screen flex items-center justify-center p-4">
+      <WorldBackground mode="idle" timeOfDay="morning" />
+      <div className="relative z-10 w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2 text-xs font-mono text-[var(--muted)] hover:text-[var(--accent)]">
+          <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-xs font-mono text-[var(--text)] shadow-sm backdrop-blur-md hover:text-[var(--accent)]">
             <ArrowLeft className="h-3.5 w-3.5" /> Quay lại học ngay
           </Link>
-          <Badge>ENGLISH HOUSE // REGISTER</Badge>
+          <Badge>ENGLISH HOUSE // COZY</Badge>
         </div>
 
-        <Card className="border-[var(--border-bright)]">
+        <Card className="border-[var(--border-bright)] backdrop-blur-md shadow-xl">
           <CardHeader className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="brand-dot" />
