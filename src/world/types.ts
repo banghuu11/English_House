@@ -2,6 +2,29 @@ export type WorldMode = 'idle' | 'working';
 
 export type TimeOfDay = 'morning' | 'sunset' | 'night';
 
+export type WeatherType =
+  | 'day_sunny'
+  | 'day_rain'
+  | 'day_storm'
+  | 'night_clear'
+  | 'night_storm';
+
+export const WEATHER_LABELS: Record<WeatherType, string> = {
+  day_sunny: 'Nắng gió',
+  day_rain: 'Mưa gió',
+  day_storm: 'Giông bão',
+  night_clear: 'Đêm sao',
+  night_storm: 'Mưa bão'
+};
+
+export const WEATHER_TEMPS: Record<WeatherType, string> = {
+  day_sunny: '28°C',
+  day_rain: '22°C',
+  day_storm: '19°C',
+  night_clear: '20°C',
+  night_storm: '17°C'
+};
+
 export type CharacterActivity =
   | 'resting'
   | 'rowing_to_farm'
@@ -32,6 +55,9 @@ export interface LootPopupEvent {
 export interface WorldSnapshot {
   mode: WorldMode;
   timeOfDay: TimeOfDay;
+  weather?: WeatherType;
+  weatherLabel?: string;
+  gameTimeText?: string;
   activity: CharacterActivity;
   activityLabel: string;
   rendererType: 'WebGPU' | 'WebGL' | 'Init';

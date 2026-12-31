@@ -94,6 +94,16 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
     [clearFlipTimer, focusInput]
   );
 
+  const advanceNextCard = useCallback(() => {
+    setIdx(prev => {
+      if (prev + 1 >= deck.length) {
+        setDeck(d => shuffle(d));
+        return 0;
+      }
+      return prev + 1;
+    });
+  }, [deck.length]);
+
   const selectTopic = (t: string) => {
     setTopic(t);
     let nextDeck: VocabItem[];
@@ -153,10 +163,10 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
         }));
       }
 
-      setIdx(prev => (prev + 1) % deck.length);
+      advanceNextCard();
       resetCardState();
     },
-    [idx, current, deck.length, onToast, onUpdateProgress, onXpFloat, resetCardState]
+    [idx, current, onToast, onUpdateProgress, onXpFloat, resetCardState, advanceNextCard]
   );
 
   const handleCheck = (e: React.FormEvent) => {
@@ -243,7 +253,7 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
         }
         if (e.key === 'ArrowRight' && inputVal.trim() === '') {
           e.preventDefault();
-          setIdx(prev => (prev + 1) % deck.length);
+          advanceNextCard();
           resetCardState();
           return;
         }
@@ -263,7 +273,7 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
         flipCard();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setIdx(prev => (prev + 1) % deck.length);
+        advanceNextCard();
         resetCardState();
       } else if (k === '1') {
         rateVocab('hard');
@@ -294,102 +304,97 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
   return (
     <section className="tab-panel active">
       <div className="cozy-compact-wrap">
-        {/* Single compact cloud toolbar */}
-        <div className="cozy-toolbar">
-          <div className="flex items-center gap-2">
-            <CozySelect
-              ariaLabel="Chọn chủ đề từ vựng"
-              value={topic}
-              options={topics}
-              onChange={selectTopic}
-            />
-            <span className="cozy-count-pill">
-              {(idx % deck.length) + 1} / {deck.length}
-              {isMastered ? ' · ✓' : ''}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              className="cozy-mini-btn"
-              type="button"
-              onClick={e => {
-                e.currentTarget.blur();
-                setDeck(d => shuffle(d));
-                setIdx(0);
-                resetCardState();
-                onToast(`Đã trộn ${deck.length} thẻ!`);
-              }}
-              title="Trộn thẻ"
-            >
-              <Icon name="shuffle" className="ico-sm" />
-              <span>Trộn</span>
-            </button>
-            <button
-              className="cozy-mini-btn"
-              type="button"
-              onClick={e => {
-                e.currentTarget.blur();
-                setSpeed(s => (s === 1.0 ? 0.8 : 1.0));
-              }}
-              title="Đổi tốc độ đọc"
-            >
-              <Icon name="gauge" className="ico-sm" />
-              <span>{speed.toFixed(1)}x</span>
-            </button>
-            <button
-              className="cozy-mini-btn is-accent"
-              type="button"
-              onClick={e => {
-                e.currentTarget.blur();
-                speakCurrentFace();
-              }}
-              title="Nghe phát âm (R)"
-            >
-              <Icon name="volume" className="ico-sm" />
-              <span>Nghe</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Compact cloud flashcard */}
+        {/* Single unified cloud flashcard (toolbar integrated cleanly at top) */}
         <div
           className="cozy-flashcard-box"
           onClick={e => {
             const el = e.target as HTMLElement;
-            if (el.closest('button') || el.closest('form') || el.closest('input')) return;
+            if (el.closest('button') || el.closest('form') || el.closest('input') || el.closest('[role="listbox"]')) return;
             flipCard();
           }}
         >
+          <div className="mb-3 flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.05]">
+            <div className="flex items-center gap-2">
+              <CozySelect
+                ariaLabel="Chọn chủ đề từ vựng"
+                value={topic}
+                options={topics}
+                onChange={selectTopic}
+              />
+              {isMastered && (
+                <span className="inline-flex items-center rounded-full bg-[#f4f5f7] px-2.5 py-1 text-[11px] font-semibold text-[#52525b]">
+                  ✓ Đã thuộc
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#f4f5f7] px-3 py-1.5 text-[12px] font-semibold text-[#111827] transition-colors hover:bg-[#e9ecef]"
+                type="button"
+                onClick={e => {
+                  e.currentTarget.blur();
+                  setSpeed(s => (s === 1.0 ? 0.8 : 1.0));
+                }}
+                title="Đổi tốc độ đọc"
+              >
+                <Icon name="gauge" className="ico-sm" />
+                <span>{speed.toFixed(1)}x</span>
+              </button>
+              <button
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#eef0f3] px-3.5 py-1.5 text-[12px] font-semibold text-[#111827] transition-colors hover:bg-[#e2e6eb]"
+                type="button"
+                onClick={e => {
+                  e.currentTarget.blur();
+                  speakCurrentFace();
+                }}
+                title="Nghe phát âm (R)"
+              >
+                <Icon name="volume" className="ico-sm" />
+                <span>Nghe</span>
+              </button>
+            </div>
+          </div>
           {!flipped ? (
-            <div className="flex flex-col items-center gap-2 text-center">
+            <div className="flex flex-col items-center gap-3 text-center">
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="topic-tag !mb-0">{current.topic}</span>
-                <span className={`fc-type !mb-0 ${pos.cls}`}>{pos.label}</span>
+                <span className="inline-flex items-center rounded-full bg-[#f4f5f7] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#52525b]">
+                  {current.topic}
+                </span>
+                <span className="inline-flex items-center rounded-full bg-[#eef0f3] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#18181b]">
+                  {pos.label}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-baseline justify-center gap-2.5">
-                <span className="text-2xl font-extrabold tracking-tight text-[var(--text)]">
+                <span className="text-[26px] font-extrabold tracking-tight text-[#111827]">
                   {current.word}
                 </span>
-                <span className="font-mono text-xs text-[var(--muted)]">{current.ipa}</span>
+                <span className="text-[13px] font-normal text-[#6b7280]">{current.ipa}</span>
               </div>
 
               <form
-                className="mt-1 flex w-full max-w-md items-center gap-2"
+                className={`mt-0.5 flex w-full max-w-[440px] items-center rounded-full bg-[#f4f5f7] p-1.5 pl-4 transition-all focus-within:bg-[#eef0f3] ${
+                  status === 'ok' ? 'bg-emerald-50 ring-2 ring-emerald-400/50' : ''
+                } ${status === 'err' ? 'bg-red-50 ring-2 ring-red-400/50' : ''} ${
+                  shake ? 'anim-shake' : ''
+                }`}
                 onSubmit={handleCheck}
                 autoComplete="off"
               >
                 <input
                   ref={inputRef}
                   type="text"
-                  className={`fc-input !py-2 !text-sm ${status === 'ok' ? 'is-correct' : ''} ${status === 'err' ? 'is-wrong' : ''} ${shake ? 'anim-shake' : ''}`}
+                  className="w-full bg-transparent text-[14px] text-[#111827] placeholder:text-[#9ca3af] outline-none disabled:opacity-70"
                   value={inputVal}
                   disabled={checked}
                   onChange={e => setInputVal(e.target.value)}
                   placeholder="Gõ nghĩa tiếng Việt..."
                 />
-                <button type="submit" className="btn-primary !px-4 !py-2 !text-xs shrink-0">
+                <button
+                  type="submit"
+                  className="shrink-0 cursor-pointer rounded-full bg-white px-4 py-1.5 text-[12px] font-semibold text-[#111827] shadow-[0_2px_6px_rgba(0,0,0,0.06)] transition-all hover:bg-[#fafafa] active:scale-[0.97]"
+                >
                   Kiểm tra
                 </button>
               </form>
@@ -412,10 +417,10 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
               )}
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 text-center">
+            <div className="flex flex-col items-center gap-2.5 text-center">
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="text-lg font-extrabold text-[var(--accent)]">{current.meaning}</span>
-                <span className="text-xs font-semibold text-[var(--muted)]">({current.word})</span>
+                <span className="text-lg font-extrabold text-[#111827]">{current.meaning}</span>
+                <span className="text-xs font-medium text-[#6b7280]">({current.word})</span>
               </div>
 
               <div className="fc-en !text-sm">
@@ -429,7 +434,7 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
                   </span>
                 ))}
               </div>
-              <p className="text-xs italic text-[var(--muted)]">{current.viExample}</p>
+              <p className="text-xs italic text-[#6b7280]">{current.viExample}</p>
             </div>
           )}
         </div>
@@ -437,13 +442,22 @@ export function VocabView({ progress, onUpdateProgress, onToast, onXpFloat }: Vo
         {/* Compact SRS pills */}
         <div className="cozy-srs-row">
           <button className="cozy-srs-pill is-hard" type="button" onClick={() => rateVocab('hard')}>
-            <kbd>1</kbd> Quên / Khó
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#f1f3f5] text-[11px] font-semibold text-[#52525b]">
+              1
+            </span>
+            <span>Quên / Khó</span>
           </button>
           <button className="cozy-srs-pill is-good" type="button" onClick={() => rateVocab('good')}>
-            <kbd>2</kbd> Hơi nhớ (+5)
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#f1f3f5] text-[11px] font-semibold text-[#52525b]">
+              2
+            </span>
+            <span>Hơi nhớ (+5)</span>
           </button>
           <button className="cozy-srs-pill is-easy" type="button" onClick={() => rateVocab('easy')}>
-            <kbd>3</kbd> Thuộc làu (+10)
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#f1f3f5] text-[11px] font-semibold text-[#52525b]">
+              3
+            </span>
+            <span>Thuộc làu (+10)</span>
           </button>
         </div>
       </div>

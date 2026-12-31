@@ -1,10 +1,11 @@
-import { Container, Sprite } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { sliceTex, type SproutSheets } from './assets';
 import { isLake, MAP_COLS, MAP_ROWS, SCALE, STEP } from './constants';
 
 /**
  * Builds the Meadow Grass layer with hand-drawn curved shoreline banks (Hills.png),
- * tilled dirt crop patches, and the continuous unbroken dirt road network.
+ * 4 tilled dirt crop patches, and a smooth, cozy, hand-crafted village footpath network
+ * aligned 1:1 with character waypoints (zero blocky tile seams or jagged T-junctions!).
  */
 export function buildTerrainAndRoads(sheets: SproutSheets, groundLayer: Container): void {
   const { grassSheet, hillsSheet, dirtSheet } = sheets;
@@ -54,7 +55,7 @@ export function buildTerrainAndRoads(sheets: SproutSheets, groundLayer: Containe
     }
   }
 
-  // Warm tilled dirt plots & unbroken village road network
+  // === 1. CROP FARM TILLED PLOTS (4 distinct rectangular patches from Tilled_Dirt.png) ===
   const dirtTL = sliceTex(dirtSheet, 0, 0, 16, 16);
   const dirtT = sliceTex(dirtSheet, 16, 0, 16, 16);
   const dirtTR = sliceTex(dirtSheet, 32, 0, 16, 16);
@@ -86,16 +87,108 @@ export function buildTerrainAndRoads(sheets: SproutSheets, groundLayer: Containe
     }
   };
 
-  // Crop Farm plots (Left / Center-Left)
   placeDirtPatch(7, 10, 5, 3);
   placeDirtPatch(13, 10, 5, 3);
   placeDirtPatch(7, 14, 5, 3);
   placeDirtPatch(13, 14, 5, 3);
 
-  // Continuous unbroken dirt road network
-  placeDirtPatch(9, 7, 29, 2);   // Main horizontal road: House -> Forest
-  placeDirtPatch(12, 8, 2, 2);   // Connector -> Crop Farm gate
-  placeDirtPatch(24, 8, 2, 2);   // Connector -> Livestock Pen gate
-  placeDirtPatch(31, 8, 2, 12);  // Vertical road -> Lake road
-  placeDirtPatch(31, 18, 8, 2);  // Horizontal road -> Fishing Pier
+  // === 2. SEAMLESS COZY VILLAGE FOOTPATH NETWORK (3-LAYER ROUNDED SPROUT PALETTE) ===
+  // Exact Sprout Lands dirt palette so roads blend organically with grass & fences with zero jagged seams!
+  const roadGfx = new Graphics();
+
+  const mainPaths: [number, number][][] = [
+    // Main horizontal village avenue: House Door -> Timber Forest Entrance
+    [
+      [10.2 * STEP, 8.0 * STEP],
+      [37.8 * STEP, 8.0 * STEP]
+    ],
+    // Short cozy porch spur up to House Front Door
+    [
+      [10.5 * STEP, 8.0 * STEP],
+      [10.5 * STEP, 7.2 * STEP]
+    ],
+    // Smooth branch through Crop Farm Gate straight down the central farm aisle
+    [
+      [12.5 * STEP, 8.0 * STEP],
+      [12.5 * STEP, 15.8 * STEP]
+    ],
+    // Smooth branch through Livestock Pen Gate into the pasture entrance
+    [
+      [24.5 * STEP, 8.0 * STEP],
+      [24.5 * STEP, 10.6 * STEP]
+    ],
+    // Smooth branch south & east right onto the Lake Fishing Pier
+    [
+      [32.0 * STEP, 8.0 * STEP],
+      [32.0 * STEP, 18.45 * STEP],
+      [37.4 * STEP, 18.45 * STEP]
+    ]
+  ];
+
+  // Slightly narrower garden footpath leading between Farm & Pen into the Bottom-Left Wild Fruit Orchard
+  const gardenPath: [number, number][] = [
+    [19.5 * STEP, 8.0 * STEP],
+    [19.5 * STEP, 20.8 * STEP],
+    [12.6 * STEP, 20.8 * STEP]
+  ];
+
+  const strokePaths = (width: number, color: number, alpha = 1) => {
+    for (const pts of mainPaths) {
+      roadGfx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        roadGfx.lineTo(pts[i][0], pts[i][1]);
+      }
+      roadGfx.stroke({ width, color, alpha, cap: 'round', join: 'round' });
+    }
+    const narrowW = Math.round(width * 0.72);
+    roadGfx.moveTo(gardenPath[0][0], gardenPath[0][1]);
+    for (let i = 1; i < gardenPath.length; i++) {
+      roadGfx.lineTo(gardenPath[i][0], gardenPath[i][1]);
+    }
+    roadGfx.stroke({ width: narrowW, color, alpha, cap: 'round', join: 'round' });
+  };
+
+  // Pass 1: Soft grass-edge shadow rim
+  strokePaths(36, 0x95b062, 0.55);
+  // Pass 2: Warm toasted-earth border
+  strokePaths(30, 0xc7a376, 1);
+  // Pass 3: Main sunlit sandy-dirt path (matches Tilled_Dirt.png #e2c299!)
+  strokePaths(24, 0xe2c299, 1);
+
+  // Subtle warm texture speckles & cute flat stepping pebbles sprinkled naturally along the paths
+  const pebbles: [number, number, number, number][] = [
+    // Along Main Avenue
+    [11.4, 7.9, 6, 4],
+    [14.2, 8.1, 7, 4],
+    [16.8, 7.85, 6, 4],
+    [21.6, 8.05, 7, 4],
+    [26.8, 7.9, 6, 4],
+    [29.4, 8.1, 7, 4],
+    [34.6, 7.95, 6, 4],
+    // Inside Farm Aisle
+    [12.45, 10.2, 6, 4],
+    [12.55, 12.8, 7, 4],
+    [12.45, 14.6, 6, 4],
+    // Along Orchard Garden Path
+    [19.45, 11.2, 6, 4],
+    [19.55, 14.6, 6, 4],
+    [19.45, 17.8, 6, 4],
+    [17.2, 20.75, 7, 4],
+    [14.6, 20.85, 6, 4],
+    // Along Lake Road
+    [31.95, 11.4, 7, 4],
+    [32.05, 15.0, 6, 4],
+    [34.4, 18.4, 7, 4],
+    [36.2, 18.5, 6, 4]
+  ];
+
+  for (let i = 0; i < pebbles.length; i++) {
+    const [pc, pr, pw, ph] = pebbles[i];
+    const px = pc * STEP;
+    const py = pr * STEP;
+    roadGfx.roundRect(px - pw / 2, py - ph / 2 + 1, pw, ph, 2).fill({ color: 0xb99164, alpha: 0.65 });
+    roadGfx.roundRect(px - pw / 2, py - ph / 2, pw, ph - 1, 2).fill({ color: i % 2 === 0 ? 0xf0d7b5 : 0xd4ae82, alpha: 0.85 });
+  }
+
+  groundLayer.addChild(roadGfx);
 }

@@ -21,7 +21,11 @@ import { Part2View } from '@/components/features/Part2View';
 import { DictationView } from '@/components/features/DictationView';
 import { BossView } from '@/components/features/BossView';
 import { WorldBackground, type WorldBackgroundHandle } from '@/components/world/WorldBackground';
-import type { TimeOfDay, WorldMode } from '@/world/types';
+import { WelcomePopup } from '@/components/ui/WelcomePopup';
+import { CozyLoadingOverlay } from '@/components/ui/CozyLoading';
+import { CozyToast, type ToastVariant } from '@/components/ui/CozyToast';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import type { TimeOfDay, WeatherType, WorldMode } from '@/world/types';
 
 const THEME_NAMES: Record<ThemeKey, string> = {
   cyber: 'Vườn Sáng',
@@ -36,19 +40,32 @@ export function EnglishHouseApp() {
   const [activeTab, setActiveTab] = useState<TabId>('vocab');
   const [theme, setTheme] = useState<ThemeKey>('cyber');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ msg: string; variant: ToastVariant }>({ msg: '', variant: 'info' });
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [xpFloats, setXpFloats] = useState<{ id: number; label: string }[]>([]);
   const [worldMode, setWorldMode] = useState<WorldMode>('idle');
   const [worldTime, setWorldTime] = useState<TimeOfDay>('morning');
+  const [weather, setWeather] = useState<WeatherType>('day_sunny');
+  const [gameTimeText, setGameTimeText] = useState('07:00');
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [autoStartSignal, setAutoStartSignal] = useState(0);
 
   const worldRef = useRef<WorldBackgroundHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const floatIdRef = useRef(0);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const showToast = useCallback((msg: string, variant?: ToastVariant) => {
+    const inferred: ToastVariant =
+      variant ??
+      (msg.includes('+') || msg.includes('Chuẩn xác') || msg.includes('thuộc làu') || msg.includes('Hoàn thành')
+        ? 'success'
+        : msg.includes('lỗi') || msg.includes('xóa')
+          ? 'warning'
+          : 'info');
+    setToast({ msg, variant: inferred });
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(''), 2200);
+    toastTimerRef.current = window.setTimeout(() => setToast(prev => ({ ...prev, msg: '' })), 2400);
   }, []);
 
   const spawnXpFloat = useCallback((label: string) => {
@@ -109,11 +126,14 @@ export function EnglishHouseApp() {
     }
   }, []);
 
-  const handleResetProgress = useCallback(async () => {
-    if (window.confirm('Bạn có chắc muốn xóa toàn bộ tiến độ học hiện tại?')) {
-      await resetAllProgress();
-      showToast('Đã đặt lại tiến độ');
-    }
+  const handleResetProgress = useCallback(() => {
+    setConfirmResetOpen(true);
+  }, []);
+
+  const handleConfirmReset = useCallback(async () => {
+    setConfirmResetOpen(false);
+    await resetAllProgress();
+    showToast('Đã đặt lại tiến độ học tập', 'warning');
   }, [resetAllProgress, showToast]);
 
   useEffect(() => {
@@ -134,18 +154,49 @@ export function EnglishHouseApp() {
         ref={worldRef}
         mode={worldMode}
         timeOfDay={worldTime}
+        soundEnabled={soundEnabled}
         focusBlur={false}
+        onSnapshot={snap => {
+          if (snap.weather) setWeather(snap.weather);
+          if (snap.gameTimeText) setGameTimeText(snap.gameTimeText);
+        }}
       />
+      {!hydrated && <CozyLoadingOverlay message="Đang chuẩn bị khu vườn..." />}
+      {hydrated && !hasStarted && (
+        <WelcomePopup
+          onStart={() => {
+            setHasStarted(true);
+            setWorldMode('working');
+            setAutoStartSignal(prev => prev + 1);
+            worldRef.current?.unlockAudio();
+            showToast('Chúc bạn học thật hiệu quả! +1 tinh thần', 'success');
+          }}
+        />
+      )}
       <div
         className={`app-root cozy-world-active ${sidebarCollapsed ? 'sidebar-hidden' : ''}`}
-        style={{ opacity: hydrated ? 1 : 0, transition: 'opacity 0.2s ease' }}
+        style={{
+          opacity: hydrated && hasStarted ? 1 : 0,
+          pointerEvents: hasStarted ? 'auto' : 'none',
+          transition: 'opacity 0.3s ease'
+        }}
       >
       <Topbar
         user={user}
         estScore={estScore}
         streak={progress.streak}
-        theme={theme}
-        onChangeTheme={handleThemeChange}
+        weather={weather}
+        gameTimeText={gameTimeText}
+        soundEnabled={soundEnabled}
+        onToggleSound={() => {
+          setSoundEnabled(prev => {
+            const next = !prev;
+            if (next) worldRef.current?.unlockAudio();
+            showToast(next ? 'Đã bật âm thanh khu vườn' : 'Đã tắt âm thanh khu vườn', 'info');
+            return next;
+          });
+        }}
+        autoStartSignal={autoStartSignal}
         onPomoToggle={running => setWorldMode(running ? 'working' : 'idle')}
         onLogout={async () => {
           await logout();
@@ -208,7 +259,18 @@ export function EnglishHouseApp() {
         </main>
       </div>
 
-      <div className={`toast ${toast ? 'show' : ''}`}>{toast}</div>
+      <CozyToast message={toast.msg} variant={toast.variant} />
+
+      <ConfirmModal
+        open={confirmResetOpen}
+        title="Đặt lại tiến độ học?"
+        description="Toàn bộ XP, chuỗi Streak và danh sách từ đã thuộc sẽ được đưa về ban đầu."
+        confirmLabel="Đặt lại"
+        cancelLabel="Giữ nguyên"
+        danger
+        onConfirm={handleConfirmReset}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
 
       {xpFloats.map(f => (
         <div key={f.id} className="xp-floater">

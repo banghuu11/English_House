@@ -6,17 +6,19 @@ import type { LootType, TimeOfDay, WorldMode, WorldSnapshot } from '@/world/type
 
 export interface WorldBackgroundHandle {
   triggerReward: (type?: LootType) => void;
+  unlockAudio: () => void;
 }
 
 interface WorldBackgroundProps {
   mode: WorldMode;
   timeOfDay: TimeOfDay;
+  soundEnabled?: boolean;
   focusBlur?: boolean;
   onSnapshot?: (snapshot: WorldSnapshot) => void;
 }
 
 export const WorldBackground = React.forwardRef<WorldBackgroundHandle, WorldBackgroundProps>(
-  function WorldBackground({ mode, timeOfDay, focusBlur = false, onSnapshot }, ref) {
+  function WorldBackground({ mode, timeOfDay, soundEnabled = true, focusBlur = false, onSnapshot }, ref) {
     const hostRef = useRef<HTMLDivElement | null>(null);
     const engineRef = useRef<SproutWorldEngine | null>(null);
     const onSnapshotRef = useRef(onSnapshot);
@@ -25,6 +27,9 @@ export const WorldBackground = React.forwardRef<WorldBackgroundHandle, WorldBack
     useImperativeHandle(ref, () => ({
       triggerReward(type?: LootType) {
         engineRef.current?.triggerStudyReward(type);
+      },
+      unlockAudio() {
+        engineRef.current?.unlockAudio();
       }
     }));
 
@@ -51,6 +56,10 @@ export const WorldBackground = React.forwardRef<WorldBackgroundHandle, WorldBack
     useEffect(() => {
       engineRef.current?.setTimeOfDay(timeOfDay);
     }, [timeOfDay]);
+
+    useEffect(() => {
+      engineRef.current?.setSoundEnabled(soundEnabled);
+    }, [soundEnabled]);
 
     return (
       <div

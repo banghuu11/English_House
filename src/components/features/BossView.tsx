@@ -223,11 +223,15 @@ export function BossView({ progress, onUpdateProgress, onToast }: BossViewProps)
               </div>
 
               {currentQ.kind === 'part2' && (
-                <div className="boss-audio-bar">
-                  <button className="btn-cyan" type="button" onClick={() => playPart2(currentQ)}>
-                    <Icon name="volume" /> NGHE LẠI CÂU HỎI + A, B, C
+                <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl bg-[#f4f5f7] px-4 py-2.5">
+                  <button
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[12px] font-semibold text-[#111827] shadow-xs hover:bg-[#fafafa]"
+                    type="button"
+                    onClick={() => playPart2(currentQ)}
+                  >
+                    <Icon name="volume" className="ico-sm" /> Nghe lại câu hỏi + A, B, C
                   </button>
-                  <span className="mono-label cyan">{audioStatus}</span>
+                  <span className="text-[12px] font-medium text-[#52525b]">{audioStatus}</span>
                 </div>
               )}
 

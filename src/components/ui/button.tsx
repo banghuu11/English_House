@@ -3,30 +3,30 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-mono text-xs font-extrabold tracking-wide transition-all cursor-pointer disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97]',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-xs font-semibold tracking-wide transition-all cursor-pointer disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]',
   {
     variants: {
       variant: {
         default:
-          'bg-[var(--accent)] text-[var(--accent-text)] hover:-translate-y-0.5 hover:shadow-[0_0_20px_rgba(var(--accent-rgb),0.4)]',
+          'bg-[#eef0f3] text-[#111827] hover:bg-[#e2e6eb] shadow-xs',
         secondary:
-          'bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border-bright)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+          'bg-[#f5f6f8] text-[#18181b] hover:bg-[#e9ecef]',
         outline:
-          'bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] hover:border-[var(--border-bright)] hover:bg-[var(--surface-2)]',
+          'bg-white text-[#52525b] hover:bg-[#f4f5f7] hover:text-[#111827] shadow-[0_1px_4px_rgba(0,0,0,0.06)]',
         cyan:
-          'bg-[var(--cyan)] text-[#061014] hover:shadow-[0_0_18px_rgba(0,229,255,0.35)]',
+          'bg-[#eef0f3] text-[#111827] hover:bg-[#e2e6eb]',
         cyanOutline:
-          'bg-[var(--surface)] text-[var(--cyan)] border border-[rgba(0,229,255,0.4)] hover:bg-[var(--cyan-dim)] hover:border-[var(--cyan)]',
+          'bg-white text-[#18181b] hover:bg-[#f4f5f7] shadow-[0_1px_4px_rgba(0,0,0,0.06)]',
         ghost:
-          'bg-transparent text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]',
+          'bg-transparent text-[#52525b] hover:bg-[#f4f5f7] hover:text-[#111827]',
         destructive:
-          'bg-[var(--crimson-dim)] text-red-300 border border-[var(--crimson)] hover:bg-[var(--crimson)] hover:text-white'
+          'bg-red-50 text-red-600 hover:bg-red-100'
       },
       size: {
         default: 'px-4 py-2.5',
-        sm: 'px-3 py-1.5 text-[11px]',
-        lg: 'px-5 py-3 text-sm',
-        icon: 'h-8 w-8 p-0'
+        sm: 'px-3.5 py-2 text-[12px]',
+        lg: 'px-6 py-3 text-[13px]',
+        icon: 'h-9 w-9 p-0'
       }
     },
     defaultVariants: {

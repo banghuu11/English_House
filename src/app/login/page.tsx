@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { CozySpinner } from '@/components/ui/CozyLoading';
 import { loginAccount } from '@/services/authService';
 import { WorldBackground } from '@/components/world/WorldBackground';
 
@@ -43,23 +44,17 @@ export default function LoginPage() {
       <WorldBackground mode="idle" timeOfDay="morning" />
       <div className="relative z-10 w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-xs font-mono text-[var(--text)] shadow-sm backdrop-blur-md hover:text-[var(--accent)]">
+          <Link href="/" className="inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-xs font-medium text-[#18181b] shadow-sm transition-colors hover:bg-[#eef0f3]">
             <ArrowLeft className="h-3.5 w-3.5" /> Quay lại học ngay
           </Link>
-          <Badge>ENGLISH HOUSE // COZY</Badge>
+          <Badge>ENGLISH HOUSE</Badge>
         </div>
 
-        <Card className="border-[var(--border-bright)] backdrop-blur-md shadow-xl">
-          <CardHeader className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="brand-dot" />
-              <span className="font-mono text-xs font-bold tracking-widest text-[var(--accent)]">
-                ACCOUNT LOGIN
-              </span>
-            </div>
-            <CardTitle className="text-2xl">Đăng nhập tài khoản</CardTitle>
+        <Card className="backdrop-blur-md">
+          <CardHeader className="space-y-1.5">
+            <CardTitle className="text-2xl">Đăng nhập</CardTitle>
             <CardDescription>
-              Đồng bộ tiến độ từ vựng, điểm Part 5/Part 2 và Sổ Tay Lỗi Sai lên PostgreSQL.
+              Đồng bộ tiến độ từ vựng, điểm Part 5/Part 2 và Sổ Tay Lỗi Sai.
             </CardDescription>
           </CardHeader>
 
@@ -106,14 +101,14 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div className="rounded-lg border border-[var(--crimson)] bg-[var(--crimson-dim)] px-3.5 py-2.5 text-xs font-semibold text-red-200">
+                <div className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-medium text-red-600">
                   {error}
                 </div>
               )}
 
-              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-                <LogIn className="h-4 w-4" />
-                {submitting ? 'ĐANG ĐĂNG NHẬP...' : 'ĐĂNG NHẬP'}
+              <Button type="submit" className="w-full mt-2" size="lg" disabled={submitting}>
+                {submitting ? <CozySpinner /> : <LogIn className="h-4 w-4" />}
+                {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
               </Button>
             </form>
 

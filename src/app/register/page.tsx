@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { CozySpinner } from '@/components/ui/CozyLoading';
 import { registerAccount } from '@/services/authService';
 import { WorldBackground } from '@/components/world/WorldBackground';
 
@@ -67,23 +68,17 @@ export default function RegisterPage() {
       <WorldBackground mode="idle" timeOfDay="morning" />
       <div className="relative z-10 w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-xs font-mono text-[var(--text)] shadow-sm backdrop-blur-md hover:text-[var(--accent)]">
+          <Link href="/" className="inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-xs font-medium text-[#18181b] shadow-sm transition-colors hover:bg-[#eef0f3]">
             <ArrowLeft className="h-3.5 w-3.5" /> Quay lại học ngay
           </Link>
-          <Badge>ENGLISH HOUSE // COZY</Badge>
+          <Badge>ENGLISH HOUSE</Badge>
         </div>
 
-        <Card className="border-[var(--border-bright)] backdrop-blur-md shadow-xl">
-          <CardHeader className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="brand-dot" />
-              <span className="font-mono text-xs font-bold tracking-widest text-[var(--accent)]">
-                NEW ACCOUNT
-              </span>
-            </div>
+        <Card className="backdrop-blur-md">
+          <CardHeader className="space-y-1.5">
             <CardTitle className="text-2xl">Tạo tài khoản mới</CardTitle>
             <CardDescription>
-              Lưu vĩnh viễn chuỗi Streak, XP và lịch sử học TOEIC trên PostgreSQL.
+              Lưu vĩnh viễn chuỗi Streak, XP và lịch sử học TOEIC của bạn.
             </CardDescription>
           </CardHeader>
 
@@ -175,14 +170,14 @@ export default function RegisterPage() {
               </div>
 
               {error && (
-                <div className="rounded-lg border border-[var(--crimson)] bg-[var(--crimson-dim)] px-3.5 py-2.5 text-xs font-semibold text-red-200">
+                <div className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-medium text-red-600">
                   {error}
                 </div>
               )}
 
-              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-                <UserPlus className="h-4 w-4" />
-                {submitting ? 'ĐANG TẠO TÀI KHOẢN...' : 'ĐĂNG KÝ NGAY'}
+              <Button type="submit" className="w-full mt-2" size="lg" disabled={submitting}>
+                {submitting ? <CozySpinner /> : <UserPlus className="h-4 w-4" />}
+                {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký ngay'}
               </Button>
             </form>
 

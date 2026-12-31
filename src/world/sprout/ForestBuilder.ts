@@ -1,11 +1,14 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { sliceTex, type SproutSheets } from './assets';
 import { isLake, SCALE, STEP, type FallingLeaf, type SwayProp } from './constants';
+import type { Obstacle } from './Pathfinder';
 
 export interface ForestRefs {
   swayProps: SwayProp[];
   fallingLeaves: FallingLeaf[];
   shakeChopTree: (treeIdx: 1 | 2, shakeOffsetPx: number) => void;
+  shakeOrchardTree: (treeIdx: 1 | 2, shakeOffsetPx: number) => void;
+  obstacles: Obstacle[];
 }
 
 /**
@@ -21,6 +24,7 @@ export function buildForestAndProps(
   const { biomSheet } = sheets;
   const swayProps: SwayProp[] = [];
   const fallingLeaves: FallingLeaf[] = [];
+  const obstacles: Obstacle[] = [];
 
   const slimTree = sliceTex(biomSheet, 0, 0, 16, 32);
   const lushTree = sliceTex(biomSheet, 16, 0, 32, 32);
@@ -53,6 +57,20 @@ export function buildForestAndProps(
     sp.y = row * STEP;
     sp.zIndex = Math.round(sp.y + zOff);
     depthLayer.addChild(sp);
+    if (
+      tex === lushTree ||
+      tex === slimTree ||
+      tex === appleTree ||
+      tex === rockBig ||
+      tex === rockSmall ||
+      tex === stump1 ||
+      tex === stump2 ||
+      tex === logProp ||
+      tex === berryBush ||
+      tex === plainBush
+    ) {
+      obstacles.push({ c: Math.floor(col), r: Math.floor(row - 0.15) });
+    }
     if (swayAmp > 0) {
       swayProps.push({
         sprite: sp,
@@ -103,8 +121,21 @@ export function buildForestAndProps(
     placeProp(mt, mc, mr, 0, mScale);
   }
 
-  // Natural radial-gradient Forest (Dense Top-Right Core -> Feathered Outer Edge)
-  const treeKinds = [lushTree, appleTree, lushTree, slimTree];
+  // Natural radial-gradient Timber Forest (Dense Top-Right Core -> Feathered Outer Edge, mostly timber trees!)
+  const treeKinds = [
+    lushTree,
+    lushTree,
+    slimTree,
+    lushTree,
+    slimTree,
+    lushTree,
+    lushTree,
+    slimTree,
+    lushTree,
+    slimTree,
+    lushTree,
+    appleTree // rare occasional fruit tree (~8%)
+  ];
   for (let r = 2.0; r <= 15.8; r += 1.45) {
     for (let c = 35.5; c <= 66.0; c += 1.55) {
       const seed = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
@@ -118,6 +149,8 @@ export function buildForestAndProps(
       const westEdge = 36.2 + Math.pow(Math.max(0, tr - 3) / 13, 1.5) * 4.5;
       if (tc < westEdge) continue;
       if (Math.hypot(tc - 39.2, tr - 10.6) < 1.85) continue;
+      // Keep a clear walking corridor from the avenue into the woodcutting clearing
+      if (tc > 36.2 && tc < 40.0 && tr > 7.2 && tr < 10.8) continue;
       if (isLake(Math.round(tc), Math.round(tr)) || isLake(Math.round(tc), Math.round(tr + 1))) {
         continue;
       }
@@ -144,9 +177,9 @@ export function buildForestAndProps(
   const scatteredTrees: [number, number, Texture, number][] = [
     [33.8, 5.2, lushTree, 1.22],
     [28.6, 5.4, slimTree, 1.15],
-    [35.0, 13.6, appleTree, 1.2],
+    [35.0, 13.6, lushTree, 1.2],
     [34.2, 16.0, lushTree, 1.16],
-    [22.4, 5.6, appleTree, 1.25],
+    [22.4, 5.6, lushTree, 1.25],
     [6.0, 6.2, lushTree, 1.25],
     [4.8, 13.6, appleTree, 1.18],
     [22.5, 22.4, lushTree, 1.22]
@@ -179,15 +212,15 @@ export function buildForestAndProps(
     });
   }
 
-  // Forest floor undergrowth
+  // Timber forest floor undergrowth (mostly plain green bushes, logs, stumps & mushrooms)
   for (const [bc, br, bt, sc] of [
-    [37.4, 10.6, berryBush, 1.2],
-    [41.4, 10.8, berryBush, 1.25],
+    [37.4, 10.6, plainBush, 1.2],
+    [41.4, 10.8, plainBush, 1.25],
     [37.8, 12.8, plainBush, 1.15],
-    [41.2, 12.6, berryBush, 1.2],
+    [41.2, 12.6, plainBush, 1.2],
     [44.6, 13.8, plainBush, 1.25],
     [48.2, 14.6, berryBush, 1.2],
-    [35.4, 14.8, berryBush, 1.15],
+    [35.4, 14.8, plainBush, 1.15],
     [38.2, 12.0, redMush, 1.1],
     [40.6, 12.2, purpleMush, 1.15],
     [36.4, 9.6, redMush, 1.1],
@@ -214,15 +247,62 @@ export function buildForestAndProps(
     sp.zIndex = Math.round(sp.y);
     depthLayer.addChild(sp);
     swayProps.push({ sprite: sp, phase: col * 0.4, amp: 0.025, speed: 1.3 });
+    obstacles.push({ c: Math.floor(col), r: Math.floor(row - 0.15) });
     return { sprite: sp, baseX: sp.x };
   };
   const chopTree1 = makeChopTree(40.1, 9.8, lushTree);
-  const chopTree2 = makeChopTree(41.4, 11.2, appleTree);
+  const chopTree2 = makeChopTree(41.4, 11.2, slimTree);
 
   const shakeChopTree = (treeIdx: 1 | 2, shakeOffsetPx: number) => {
     const target = treeIdx === 1 ? chopTree1 : chopTree2;
     target.sprite.x = target.baseX + shakeOffsetPx;
   };
 
-  return { swayProps, fallingLeaves, shakeChopTree };
+  // === ZONE 5 (BOTTOM-LEFT): WILD FRUIT ORCHARD / BERRY WOODS (cols 4..18, rows 19.8..27.2) ===
+  const orchardTrees: [number, number, Texture, number][] = [
+    [5.6, 20.2, appleTree, 1.38],
+    [8.2, 20.0, appleTree, 1.32],
+    [15.4, 21.6, appleTree, 1.28],
+    [6.4, 22.8, lushTree, 1.35],
+    [11.4, 24.0, appleTree, 1.4],
+    [14.4, 24.2, appleTree, 1.3],
+    [8.2, 25.2, appleTree, 1.38],
+    [5.2, 25.6, slimTree, 1.3],
+    [16.8, 24.8, lushTree, 1.28],
+    [12.8, 26.2, appleTree, 1.34]
+  ];
+  for (const [oc, or, ot, oScale] of orchardTrees) {
+    treeShadows
+      .ellipse(oc * STEP, or * STEP - 4, 24 * oScale, 11 * oScale)
+      .fill({ color: 0x3b7038, alpha: 0.14 });
+    placeProp(ot, oc, or, 0, oScale, 0.028);
+  }
+
+  // 2 Interactive Wild Fruit Trees right beside the Orchard Path so the character shakes REAL fruit trees!
+  const orchardTree1 = makeChopTree(11.6, 21.6, appleTree);
+  const orchardTree2 = makeChopTree(9.2, 23.2, appleTree);
+
+  const shakeOrchardTree = (treeIdx: 1 | 2, shakeOffsetPx: number) => {
+    const target = treeIdx === 1 ? orchardTree1 : orchardTree2;
+    target.sprite.x = target.baseX + shakeOffsetPx;
+  };
+
+  // Wild berry bushes, flowers, stumps & mushrooms carpeting the Bottom-Left Fruit Woods
+  for (const [bc, br, bt, sc] of [
+    [10.2, 20.6, berryBush, 1.25],
+    [13.8, 23.0, berryBush, 1.25],
+    [7.2, 22.4, berryBush, 1.2],
+    [9.8, 24.6, berryBush, 1.28],
+    [15.8, 24.4, berryBush, 1.2],
+    [6.6, 25.6, plainBush, 1.2],
+    [12.4, 24.0, redMush, 1.15],
+    [8.6, 24.8, purpleMush, 1.15],
+    [14.6, 21.2, flowerP, 1.1],
+    [10.6, 22.4, flowerY, 1.1],
+    [16.2, 21.6, stump1, 1.15]
+  ] as [number, number, Texture, number][]) {
+    placeProp(bt, bc, br, 0, sc);
+  }
+
+  return { swayProps, fallingLeaves, shakeChopTree, shakeOrchardTree, obstacles };
 }

@@ -20,10 +20,19 @@ import {
   type SwayProp
 } from './sprout/constants';
 import { buildForestAndProps } from './sprout/ForestBuilder';
-import { buildHomestead, type CropPlotController } from './sprout/HomesteadBuilder';
+import {
+  buildHomestead,
+  type CampfireController,
+  type CropPlotController
+} from './sprout/HomesteadBuilder';
 import { LakeSystem } from './sprout/LakeSystem';
 import { LivestockSystem } from './sprout/LivestockSystem';
+import { SoundSystem } from './sprout/SoundSystem';
 import { buildTerrainAndRoads } from './sprout/TerrainBuilder';
+import { buildStations, type PantryView, type StationsController } from './sprout/StationsBuilder';
+import { Pathfinder } from './sprout/Pathfinder';
+import { WeatherSystem } from './sprout/WeatherSystem';
+import { WolfSystem } from './sprout/WolfSystem';
 
 /**
  * Main PixiJS v8 (WebGPU/WebGL) World Orchestrator.
@@ -54,13 +63,21 @@ export class SproutWorldEngine {
   private groundLayer = new Container();
   private depthLayer = new Container();
   private popupLayer = new Container();
-  private tintOverlay = new Graphics();
 
   private lakeSystem = new LakeSystem();
   private livestockSystem = new LivestockSystem();
+  private weatherSystem = new WeatherSystem();
+  private soundSystem = new SoundSystem();
+  private wolfSystem: WolfSystem;
   private characterSystem: CharacterSystem;
+  private wasHomeChestOpen = false;
+  private wasFeedChestOpen = false;
   private cropController: CropPlotController | null = null;
+  private stations: StationsController | null = null;
+  private pantryView: PantryView = { wood: 0, water: 0, troughWater: false, bread: 0, fireLit: false };
+  private campfireController: CampfireController | null = null;
   private shakeChopTree: ((treeIdx: 1 | 2, shakeOffsetPx: number) => void) | null = null;
+  private shakeOrchardTree: ((treeIdx: 1 | 2, shakeOffsetPx: number) => void) | null = null;
 
   private chestFrames: Texture[] = [];
   private homeChestSp: Sprite | null = null;
@@ -77,13 +94,17 @@ export class SproutWorldEngine {
 
   private handleResize = () => {
     if (!this.app || this.destroyed) return;
-    this.redrawTintOverlay();
+    this.weatherSystem.resize(this.app.screen.width, this.app.screen.height);
     this.updateCamera(1);
   };
 
   constructor(hostEl: HTMLElement, onSnapshot: (snap: WorldSnapshot) => void) {
     this.hostEl = hostEl;
     this.onSnapshot = onSnapshot;
+    this.wolfSystem = new WolfSystem({
+      onWolfAppear: () => this.soundSystem.playWolfHowl(),
+      onWolfFlee: () => this.soundSystem.playWolfFlee()
+    });
     this.characterSystem = new CharacterSystem({
       onLootPopup: (type, x, y) => this.spawnLootPopup(type, x, y),
       onAddInventory: (type, amount) => {
@@ -94,12 +115,39 @@ export class SproutWorldEngine {
       onAnimalHeart: index => this.livestockSystem.spawnHeartAboveAnimal(index),
       onCollectCoopEgg: () => this.livestockSystem.collectCoopEgg(),
       onPreparePetTarget: () => this.livestockSystem.preparePetTarget(),
+      onGetPlotStage: plotIndex => this.cropController?.getPlotStage(plotIndex) ?? 'empty',
+      onGetWeather: () => this.weatherSystem.getWeather(),
+      onPantryChanged: view => {
+        this.pantryView = view;
+      },
+      onIsWolfThreatActive: () => this.wolfSystem.isThreatActive(),
+      onScareWolf: () => this.wolfSystem.scareAway(),
       onSetPlotStage: (plotIndex, stage) => this.cropController?.setPlotStage(plotIndex, stage),
       onSetPlotWet: (plotIndex, wet) => this.cropController?.setPlotWet(plotIndex, wet),
+      onStartPlotGrowth: plotIndex => this.cropController?.startGradualGrowth(plotIndex),
       onShakeTree: (treeIdx, shakePx) => this.shakeChopTree?.(treeIdx, shakePx),
+      onShakeOrchardTree: (treeIdx, shakePx) => this.shakeOrchardTree?.(treeIdx, shakePx),
       onFishingBobber: (x, y, reeling) => this.lakeSystem.setFishingBobber(x, y, reeling),
-      onClearFishingBobber: () => this.lakeSystem.clearFishingBobber()
+      onClearFishingBobber: () => this.lakeSystem.clearFishingBobber(),
+      onSetCampfireState: state => {
+        this.campfireController?.setState(state);
+        this.soundSystem.setCampfireState(state);
+      },
+      onSfx: sfx => {
+        if (sfx === 'step') this.soundSystem.playStep();
+        else if (sfx === 'chop') this.soundSystem.playChop();
+        else if (sfx === 'hoe') this.soundSystem.playHoe();
+        else if (sfx === 'water') this.soundSystem.playWater();
+        else if (sfx === 'pluck') this.soundSystem.playPluck();
+        else if (sfx === 'heart') this.soundSystem.playHeart();
+        else if (sfx === 'fire') this.soundSystem.playFireLight();
+        else if (sfx === 'bite') this.soundSystem.playFishBite();
+        else if (sfx === 'catch') this.soundSystem.playFishCatch();
+        else if (sfx === 'cow') this.soundSystem.playCowMoo(1.0);
+        else if (sfx === 'chicken') this.soundSystem.playChickenCluck(1.0);
+      }
     });
+    this.weatherSystem.setOnLightning(() => this.soundSystem.playThunder());
   }
 
   public async init() {
@@ -130,7 +178,8 @@ export class SproutWorldEngine {
 
     this.depthLayer.sortableChildren = true;
     this.worldRoot.addChild(this.waterLayer, this.groundLayer, this.depthLayer, this.popupLayer);
-    app.stage.addChild(this.worldRoot, this.tintOverlay);
+    app.stage.addChild(this.worldRoot);
+    this.weatherSystem.attach(app.stage, app.screen.width, app.screen.height);
 
     const sheets = await loadSproutSheets();
     if (this.destroyed) return;
@@ -145,17 +194,21 @@ export class SproutWorldEngine {
     this.feedChestSp = homestead.feedChestSp;
     this.smokePuffs = homestead.smokePuffs;
     this.cropController = homestead.cropController;
+    this.stations = buildStations(this.depthLayer);
+    this.campfireController = homestead.campfireController;
 
     const forest = buildForestAndProps(sheets, this.groundLayer, this.depthLayer);
     this.swayProps = [...homestead.swayProps, ...forest.swayProps];
     this.fallingLeaves = forest.fallingLeaves;
+    this.characterSystem.setPathfinder(new Pathfinder(forest.obstacles));
     this.shakeChopTree = forest.shakeChopTree;
+    this.shakeOrchardTree = forest.shakeOrchardTree;
 
     this.livestockSystem.build(sheets, this.groundLayer, this.depthLayer, this.popupLayer);
+    this.wolfSystem.build(this.depthLayer);
     this.characterSystem.build(sheets, this.depthLayer);
     this.characterSystem.setMode(this.mode);
 
-    this.redrawTintOverlay();
     this.updateCamera(1);
 
     window.addEventListener('resize', this.handleResize);
@@ -178,8 +231,15 @@ export class SproutWorldEngine {
   public setTimeOfDay(tod: TimeOfDay) {
     if (this.timeOfDay === tod) return;
     this.timeOfDay = tod;
-    this.redrawTintOverlay();
     this.emitSnapshot();
+  }
+
+  public setSoundEnabled(enabled: boolean) {
+    this.soundSystem.setEnabled(enabled);
+  }
+
+  public unlockAudio() {
+    this.soundSystem.unlock();
   }
 
   public triggerStudyReward(preferred?: LootType) {
@@ -196,22 +256,12 @@ export class SproutWorldEngine {
     window.removeEventListener('resize', this.handleResize);
     this.lakeSystem.destroy();
     this.livestockSystem.destroy();
+    this.wolfSystem.destroy();
     this.characterSystem.destroy();
+    this.soundSystem.destroy();
     if (this.app) {
       this.app.destroy(true, { children: true });
       this.app = null;
-    }
-  }
-
-  private redrawTintOverlay() {
-    if (!this.app) return;
-    const w = this.app.screen.width;
-    const h = this.app.screen.height;
-    this.tintOverlay.clear();
-    if (this.timeOfDay === 'sunset') {
-      this.tintOverlay.rect(0, 0, w, h).fill({ color: 0xff8c52, alpha: 0.22 });
-    } else if (this.timeOfDay === 'night') {
-      this.tintOverlay.rect(0, 0, w, h).fill({ color: 0x101c3d, alpha: 0.5 });
     }
   }
 
@@ -231,8 +281,9 @@ export class SproutWorldEngine {
     this.camX += (targetX - this.camX) * lerpFactor;
     this.camY += (targetY - this.camY) * lerpFactor;
 
-    this.worldRoot.x = Math.round(w * 0.5 - this.camX * VIEW_ZOOM);
-    this.worldRoot.y = Math.round(h * 0.44 - this.camY * VIEW_ZOOM);
+    const shake = this.weatherSystem.getShakeOffset();
+    this.worldRoot.x = Math.round(w * 0.5 - this.camX * VIEW_ZOOM + shake.x);
+    this.worldRoot.y = Math.round(h * 0.44 - this.camY * VIEW_ZOOM + shake.y);
   }
 
   private spawnLootPopup(type: LootType, x: number, y: number) {
@@ -258,15 +309,27 @@ export class SproutWorldEngine {
     if (!this.app) return;
     this.worldTime += dt;
 
-    // 1. Update Lake, Livestock & Character systems
+    // 1. Update Lake, Livestock, Character, Campfire & Automatic Weather systems
     this.lakeSystem.update(dt, this.worldTime);
     this.livestockSystem.update(dt);
+    this.wolfSystem.update(dt, this.weatherSystem.isNightTime(), this.worldTime);
     this.characterSystem.update(dt, this.worldTime);
+    this.cropController?.update(dt, this.worldTime);
+    const wNow = this.weatherSystem.getWeather();
+    const rainingNow = wNow === 'day_rain' || wNow === 'day_storm' || wNow === 'night_storm';
+    const growthMult =
+      wNow === 'day_sunny' ? 1.35 : wNow === 'day_rain' ? 1.7 : wNow === 'day_storm' ? 1.1 : 0.7;
+    this.cropController?.setWeatherEffect(rainingNow, growthMult);
+    this.stations?.update(this.worldTime, this.pantryView, rainingNow);
+    this.campfireController?.update(this.worldTime);
+    this.weatherSystem.update(dt, this.worldTime);
+    this.soundSystem.update(dt, this.weatherSystem.getWeather());
 
-    // 2. Ambient breeze, leaves & chimney smoke
+    // 2. Ambient breeze (scales up naturally during strong wind & storm!), leaves & chimney smoke
+    const windMult = this.weatherSystem.getWindMultiplier();
     for (let i = 0; i < this.swayProps.length; i++) {
       const sp = this.swayProps[i];
-      sp.sprite.skew.x = Math.sin(this.worldTime * sp.speed + sp.phase) * sp.amp;
+      sp.sprite.skew.x = Math.sin(this.worldTime * sp.speed * Math.min(2.2, windMult) + sp.phase) * sp.amp * windMult;
     }
 
     for (const lf of this.fallingLeaves) {
@@ -289,11 +352,19 @@ export class SproutWorldEngine {
       sm.gfx.alpha = (1 - t) * 0.72;
     }
 
-    // 3. Animated Home & Feed Chest lids
-    this.homeChestOpen +=
-      ((this.characterSystem.wantsHomeChestOpen() ? 1 : 0) - this.homeChestOpen) * Math.min(1, dt * 7);
-    this.feedChestOpen +=
-      ((this.characterSystem.wantsFeedChestOpen() ? 1 : 0) - this.feedChestOpen) * Math.min(1, dt * 7);
+    // 3. Animated Home & Feed Chest lids + wood open/close SFX
+    const homeOpenNow = this.characterSystem.wantsHomeChestOpen();
+    const feedOpenNow = this.characterSystem.wantsFeedChestOpen();
+    if (homeOpenNow !== this.wasHomeChestOpen) {
+      this.wasHomeChestOpen = homeOpenNow;
+      this.soundSystem.playChest(homeOpenNow);
+    }
+    if (feedOpenNow !== this.wasFeedChestOpen) {
+      this.wasFeedChestOpen = feedOpenNow;
+      this.soundSystem.playChest(feedOpenNow);
+    }
+    this.homeChestOpen += ((homeOpenNow ? 1 : 0) - this.homeChestOpen) * Math.min(1, dt * 7);
+    this.feedChestOpen += ((feedOpenNow ? 1 : 0) - this.feedChestOpen) * Math.min(1, dt * 7);
     if (this.homeChestSp && this.chestFrames.length === 5) {
       this.homeChestSp.texture = this.chestFrames[Math.min(4, Math.round(this.homeChestOpen * 4))];
     }
@@ -329,7 +400,10 @@ export class SproutWorldEngine {
   private emitSnapshot() {
     this.onSnapshot({
       mode: this.mode,
-      timeOfDay: this.timeOfDay,
+      timeOfDay: this.weatherSystem.isNightTime() ? 'night' : 'morning',
+      weather: this.weatherSystem.getWeather(),
+      weatherLabel: this.weatherSystem.getWeatherLabel(),
+      gameTimeText: this.weatherSystem.getFormattedTime(),
       activity: this.characterSystem.getLegacyActivity(),
       activityLabel: this.characterSystem.getActivityLabel(),
       rendererType: this.rendererType,

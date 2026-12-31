@@ -53,7 +53,13 @@ export function Part5View({ onUpdateProgress, onToast, onXpFloat }: Part5ViewPro
 
   const nextQuestion = useCallback(() => {
     setChosen(null);
-    setIdx(prev => (prev + 1) % deck.length);
+    setIdx(prev => {
+      if (prev + 1 >= deck.length) {
+        setDeck(d => shuffle(d));
+        return 0;
+      }
+      return prev + 1;
+    });
   }, [deck.length]);
 
   const answer = useCallback(
@@ -139,8 +145,8 @@ export function Part5View({ onUpdateProgress, onToast, onXpFloat }: Part5ViewPro
   return (
     <section className="tab-panel active">
       <div className="cozy-compact-wrap">
-        <div className="cozy-toolbar">
-          <div className="flex items-center gap-2">
+        <div className="cozy-flashcard-box">
+          <div className="mb-3 flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.05]">
             <CozySelect
               ariaLabel="Chọn chủ điểm Part 5"
               value={category}
@@ -156,33 +162,14 @@ export function Part5View({ onUpdateProgress, onToast, onXpFloat }: Part5ViewPro
                 setChosen(null);
               }}
             />
-            <span className="cozy-count-pill">
-              Câu {(idx % deck.length) + 1} / {deck.length}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className={`cozy-count-pill ${comboPop ? 'anim-pop' : ''}`}>
+            <span
+              className={`inline-flex items-center rounded-full bg-[#f4f5f7] px-3 py-1.5 text-[12px] font-semibold text-[#111827] ${
+                comboPop ? 'anim-pop' : ''
+              }`}
+            >
               Combo x{combo}
             </span>
-            <button
-              className="cozy-mini-btn"
-              type="button"
-              onClick={e => {
-                e.currentTarget.blur();
-                setDeck(d => shuffle(d));
-                setIdx(0);
-                setChosen(null);
-                onToast(`Đã trộn ${deck.length} câu Part 5!`);
-              }}
-            >
-              <Icon name="shuffle" className="ico-sm" />
-              <span>Trộn</span>
-            </button>
           </div>
-        </div>
-
-        <div className="cozy-flashcard-box">
           <p className="mb-3 text-sm font-bold leading-snug text-[var(--text)]">{q.question}</p>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

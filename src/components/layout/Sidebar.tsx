@@ -39,64 +39,93 @@ export function Sidebar({
   onResetProgress
 }: SidebarProps) {
   return (
-    <aside className="sidebar">
-      <div className="sidebar-top">
-        <div className={`mb-2 flex items-center ${collapsed ? 'justify-center' : 'justify-end'}`}>
-          <button
-            className={`cloud-nav-btn ${collapsed ? '!h-10 !w-10 !justify-center !p-0' : '!w-auto !px-2.5 !py-2'}`}
-            type="button"
-            onClick={e => {
-              e.currentTarget.blur();
-              onToggleCollapse();
-            }}
-            title={collapsed ? 'Mở rộng menu (Phím B)' : 'Thu gọn menu (Phím B)'}
-          >
+    <aside className="sidebar" aria-label="Menu học tập">
+      <div className="flex flex-col items-start gap-2">
+        {/* Toggle button — icon stays locked in exact same X/Y position */}
+        <button
+          type="button"
+          onClick={e => {
+            e.currentTarget.blur();
+            onToggleCollapse();
+          }}
+          title={collapsed ? 'Mở rộng menu (Phím B)' : 'Thu gọn menu (Phím B)'}
+          className={`cloud-nav-btn !h-10 !justify-start !gap-0 !p-0 overflow-hidden transition-[width,background-color,transform] duration-250 ease-out ${
+            collapsed ? '!w-10' : '!w-[164px]'
+          }`}
+        >
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center">
             {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={2} />
             ) : (
-              <PanelLeftClose className="h-4 w-4" />
+              <PanelLeftClose className="h-4 w-4" strokeWidth={2} />
             )}
-          </button>
-        </div>
+          </span>
+          <span
+            className={`whitespace-nowrap pr-3 text-[12px] font-semibold text-[#52525b] transition-all duration-200 ${
+              collapsed ? 'max-w-0 opacity-0' : 'max-w-[120px] opacity-100'
+            }`}
+          >
+            Thu gọn
+          </span>
+        </button>
 
-        <nav className={`nav-list ${collapsed ? 'items-center' : ''}`}>
+        {/* Navigation items — every icon stays locked at fixed 40x40 left slot */}
+        <nav className="flex flex-col items-start gap-2">
           {NAV_ITEMS.map(item => {
             const NavIcon = item.icon;
             const active = activeTab === item.id;
             return (
-              <button
-                key={item.id}
-                type="button"
-                className={`cloud-nav-btn ${active ? 'active' : ''} ${
-                  collapsed ? '!h-10 !w-10 !justify-center !p-0' : ''
-                }`}
-                title={item.label}
-                onClick={() => onSelectTab(item.id)}
-              >
-                <NavIcon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="nav-label">{item.label}</span>}
+              <div key={item.id} className="relative">
+                <button
+                  type="button"
+                  title={item.label}
+                  onClick={() => onSelectTab(item.id)}
+                  className={`cloud-nav-btn !h-10 !justify-start !gap-0 !p-0 overflow-hidden transition-[width,background-color,transform] duration-250 ease-out ${
+                    active ? 'active' : ''
+                  } ${collapsed ? '!w-10' : '!w-[164px]'}`}
+                >
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center">
+                    <NavIcon className="h-4 w-4" />
+                  </span>
+                  <span
+                    className={`whitespace-nowrap pr-3 text-[13px] font-semibold transition-all duration-200 ${
+                      collapsed ? 'max-w-0 opacity-0' : 'max-w-[120px] opacity-100'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
                 {item.id === 'boss' && mistakeCount > 0 && (
-                  <span className="mistake-badge">{mistakeCount}</span>
+                  <span className="pointer-events-none absolute -right-1 -top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#111827] px-1 text-[10px] font-bold text-white shadow-xs">
+                    {mistakeCount}
+                  </span>
                 )}
-              </button>
+              </div>
             );
           })}
         </nav>
-      </div>
 
-      {!collapsed && (
-        <div className="mt-3 flex justify-center">
-          <button
-            className="cloud-nav-btn !w-auto !px-3 !py-1.5 text-[11px] opacity-80 hover:opacity-100"
-            type="button"
-            onClick={onResetProgress}
-            title="Đặt lại tiến độ"
+        {/* Reset button — stays smoothly in the same column so height never jumps */}
+        <button
+          type="button"
+          onClick={onResetProgress}
+          title="Đặt lại tiến độ"
+          className={`cloud-nav-btn !h-10 !justify-start !gap-0 !p-0 overflow-hidden opacity-85 transition-[width,opacity,background-color,transform] duration-250 ease-out hover:opacity-100 ${
+            collapsed ? '!w-10' : '!w-[164px]'
+          }`}
+        >
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center">
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+          </span>
+          <span
+            className={`whitespace-nowrap pr-3 text-[12px] font-semibold text-[#52525b] transition-all duration-200 ${
+              collapsed ? 'max-w-0 opacity-0' : 'max-w-[120px] opacity-100'
+            }`}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Đặt lại</span>
-          </button>
-        </div>
-      )}
+            Đặt lại
+          </span>
+        </button>
+      </div>
     </aside>
   );
 }

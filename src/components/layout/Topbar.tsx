@@ -2,28 +2,39 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { LogIn, LogOut, User } from 'lucide-react';
-import type { ThemeKey } from '@/types/toeic';
+import { CloudLightning, CloudRain, LogIn, LogOut, Moon, Sun, User, Volume2, VolumeX } from 'lucide-react';
 import type { AuthUser } from '@/lib/auth';
 import { playBeep } from '@/lib/audio';
 import { Icon } from '@/components/Icons';
 import { CloudPill } from '@/components/ui/CloudPill';
+import { WEATHER_LABELS, WEATHER_TEMPS, type WeatherType } from '@/world/types';
 
 const POMO_MODES = [25, 15, 5];
 
-const THEMES: { key: ThemeKey; title: string; swatch: string }[] = [
-  { key: 'cyber', title: 'Vườn Sáng (Kem ấm - Xanh lá dịu)', swatch: '#3b8c5c' },
-  { key: 'samurai', title: 'Hoàng Hôn (Cam đất - Đào ấm)', swatch: '#c96a4b' },
-  { key: 'matrix', title: 'Hồ Xanh (Xanh biển dịu - Cát sáng)', swatch: '#2a859e' },
-  { key: 'synthwave', title: 'Đêm Sao (Chàm tối - Đèn lồng vàng)', swatch: '#f4c26b' }
-];
+function WeatherIcon({ weather }: { weather: WeatherType }) {
+  switch (weather) {
+    case 'day_rain':
+      return <CloudRain className="h-3.5 w-3.5 text-[#3b82f6]" />;
+    case 'day_storm':
+      return <CloudLightning className="h-3.5 w-3.5 text-[#d97706]" />;
+    case 'night_clear':
+      return <Moon className="h-3.5 w-3.5 text-[#4f46e5]" />;
+    case 'night_storm':
+      return <CloudLightning className="h-3.5 w-3.5 text-[#6366f1]" />;
+    default:
+      return <Sun className="h-3.5 w-3.5 text-[#eab308]" />;
+  }
+}
 
 interface TopbarProps {
   user: AuthUser | null;
   estScore: number;
   streak: number;
-  theme: ThemeKey;
-  onChangeTheme: (t: ThemeKey) => void;
+  weather?: WeatherType;
+  gameTimeText?: string;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  autoStartSignal?: number;
   onPomoToggle?: (running: boolean) => void;
   onPomoComplete: () => void;
   onLogout: () => void;
@@ -33,8 +44,11 @@ export function Topbar({
   user,
   estScore,
   streak,
-  theme,
-  onChangeTheme,
+  weather = 'day_sunny',
+  gameTimeText = '07:00',
+  soundEnabled = true,
+  onToggleSound,
+  autoStartSignal = 0,
   onPomoToggle,
   onPomoComplete,
   onLogout
@@ -42,6 +56,12 @@ export function Topbar({
   const [pomoModeIdx, setPomoModeIdx] = useState(0);
   const [pomoSeconds, setPomoSeconds] = useState(POMO_MODES[0] * 60);
   const [pomoRunning, setPomoRunning] = useState(false);
+
+  useEffect(() => {
+    if (autoStartSignal > 0) {
+      setPomoRunning(true);
+    }
+  }, [autoStartSignal]);
 
   useEffect(() => {
     if (!pomoRunning) return;
@@ -122,20 +142,34 @@ export function Topbar({
         </CloudPill>
 
         <CloudPill>
-          <div className="theme-switcher" title="Đổi màu giao diện & bầu trời">
-            {THEMES.map(t => (
+          <div
+            className="inline-flex items-center gap-1.5 px-1 text-[12px] font-semibold text-[#111827] select-none"
+            title="Giờ & thời tiết tự động trong khu vườn (12 phút = 1 ngày đêm)"
+          >
+            <WeatherIcon weather={weather} />
+            <span className="tabular-nums">{gameTimeText}</span>
+            <span className="text-[#9ca3af]">·</span>
+            <span>{WEATHER_LABELS[weather]}</span>
+            <span className="text-[#9ca3af]">·</span>
+            <span className="font-medium text-[#52525b]">{WEATHER_TEMPS[weather]}</span>
+            {onToggleSound && (
               <button
-                key={t.key}
                 type="button"
-                className={`theme-dot ${theme === t.key ? 'active' : ''}`}
-                title={t.title}
-                style={{ ['--swatch' as string]: t.swatch }}
                 onClick={e => {
                   e.currentTarget.blur();
-                  onChangeTheme(t.key);
+                  onToggleSound();
                 }}
-              />
-            ))}
+                className="ml-1 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[#111827] transition-colors hover:bg-[#eef0f3]"
+                title={soundEnabled ? 'Tắt âm thanh khu vườn' : 'Bật âm thanh khu vườn'}
+                aria-label={soundEnabled ? 'Tắt âm thanh khu vườn' : 'Bật âm thanh khu vườn'}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5" strokeWidth={2} />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-[#9ca3af]" strokeWidth={2} />
+                )}
+              </button>
+            )}
           </div>
         </CloudPill>
       </div>
@@ -173,13 +207,21 @@ export function Topbar({
           </CloudPill>
         ) : (
           <CloudPill>
-            <Link href="/login" className="chip-btn no-underline">
-              <LogIn className="ico ico-sm" />
-              <span>ĐĂNG NHẬP</span>
-            </Link>
-            <Link href="/register" className="btn-primary py-1.5 px-3 text-[11px] no-underline">
-              ĐĂNG KÝ
-            </Link>
+            <div className="inline-flex items-center gap-1.5">
+              <Link
+                href="/login"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-[#18181b] no-underline transition-colors hover:bg-[#f4f5f7]"
+              >
+                <LogIn className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>Đăng nhập</span>
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex h-7 items-center rounded-full bg-[#eef0f3] px-3.5 text-[12px] font-semibold text-[#111827] no-underline transition-colors hover:bg-[#e2e6eb]"
+              >
+                Đăng ký
+              </Link>
+            </div>
           </CloudPill>
         )}
       </div>

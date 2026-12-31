@@ -2,11 +2,22 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { sliceTex, type SproutSheets } from './assets';
 import { SCALE, STEP, type SmokePuff, type SwayProp } from './constants';
 
-export type CropStage = 'empty' | 'sprout' | 'mid' | 'mature';
+export type CropStage = 'empty' | 'sprout' | 'young' | 'mid' | 'mature';
+export type PlotIndex = 1 | 2 | 3 | 4;
+export type CampfireState = 'off' | 'lit' | 'cooking';
 
 export interface CropPlotController {
-  setPlotStage: (plotIndex: 1 | 2, stage: CropStage) => void;
-  setPlotWet: (plotIndex: 1 | 2, wet: boolean) => void;
+  getPlotStage: (plotIndex: PlotIndex) => CropStage;
+  setPlotStage: (plotIndex: PlotIndex, stage: CropStage) => void;
+  setPlotWet: (plotIndex: PlotIndex, wet: boolean) => void;
+  startGradualGrowth: (plotIndex: PlotIndex) => void;
+  setWeatherEffect: (raining: boolean, growthMult: number) => void;
+  update: (dt: number, worldTime: number) => void;
+}
+
+export interface CampfireController {
+  setState: (state: CampfireState) => void;
+  update: (worldTime: number) => void;
 }
 
 export interface HomesteadRefs {
@@ -16,6 +27,7 @@ export interface HomesteadRefs {
   smokePuffs: SmokePuff[];
   swayProps: SwayProp[];
   cropController: CropPlotController;
+  campfireController: CampfireController;
 }
 
 /**
@@ -145,6 +157,77 @@ export function buildHomestead(
   homeChestSp.zIndex = Math.round(homeChestSp.y);
   depthLayer.addChild(homeChestSp);
 
+  // === OUTDOOR STONE CAMPFIRE & HANGING COOKING POT (Right beside House Chest!) ===
+  const campfireRoot = new Container();
+  campfireRoot.x = 16.8 * STEP;
+  campfireRoot.y = 6.85 * STEP;
+  campfireRoot.zIndex = Math.round(campfireRoot.y);
+
+  const campfireBase = new Graphics();
+  // Soft shadow + stone ring + crossed logs
+  campfireBase.ellipse(0, 4, 18, 9).fill({ color: 0x2c5228, alpha: 0.25 });
+  const stoneRing: [number, number][] = [
+    [-12, 2], [-7, 7], [0, 8], [7, 7], [12, 2], [9, -3], [-9, -3], [0, -5]
+  ];
+  for (const [sx, sy] of stoneRing) {
+    campfireBase.roundRect(sx - 4, sy - 3, 8, 6, 2).fill(0x64748b);
+    campfireBase.roundRect(sx - 3, sy - 3, 6, 3, 1).fill(0x94a3b8);
+  }
+  // Crossed wooden firewood logs inside stone ring
+  campfireBase.rect(-8, -1, 16, 4).fill(0x7c4f31);
+  campfireBase.rect(-6, -3, 12, 3).fill(0x9b6b45);
+  // Wooden tripod stand holding iron stew pot over the fire
+  campfireBase.moveTo(-14, 2).lineTo(0, -24).lineTo(14, 2).stroke({ width: 3, color: 0x5e3c28 });
+  campfireBase.moveTo(0, -24).lineTo(0, -14).stroke({ width: 2, color: 0x334155 });
+  // Iron stew pot
+  campfireBase.roundRect(-9, -15, 18, 11, 4).fill(0x1e293b);
+  campfireBase.rect(-10, -15, 20, 3).fill(0x475569);
+
+  const campfireFx = new Graphics();
+  campfireRoot.addChild(campfireBase, campfireFx);
+  depthLayer.addChild(campfireRoot);
+
+  let campfireState: CampfireState = 'off';
+  const campfireController: CampfireController = {
+    setState(state) {
+      campfireState = state;
+    },
+    update(worldTime) {
+      campfireFx.clear();
+      if (campfireState === 'off') return;
+
+      const flicker = Math.sin(worldTime * 16) * 1.5;
+      const isCooking = campfireState === 'cooking';
+
+      // Warm glowing orange campfire halo on grass
+      campfireFx.ellipse(0, 2, 26 + flicker, 14 + flicker * 0.5).fill({ color: 0xff8c32, alpha: 0.24 });
+
+      // Animated 3-layer pixel flames licking beneath the pot!
+      campfireFx.rect(-7, -7 + flicker * 0.3, 14, 9).fill(0xea580c);
+      campfireFx.rect(-5, -10 - flicker * 0.4, 10, 9).fill(0xf97316);
+      campfireFx.rect(-3, -8 + flicker * 0.2, 6, 6).fill(0xfacc15);
+
+      // Rising glowing ember sparks
+      for (let i = 0; i < 3; i++) {
+        const st = (worldTime * 1.3 + i * 0.33) % 1;
+        const ex = Math.sin(worldTime * 5 + i * 2) * 8;
+        const ey = -10 - st * 26;
+        campfireFx.rect(ex, ey, 2.5, 2.5).fill({ color: 0xfde047, alpha: 1 - st });
+      }
+
+      // Bubbling golden stew & rising white aromatic steam puffs when cooking!
+      if (isCooking) {
+        campfireFx.rect(-7, -14, 14, 2.5).fill(0xf59e0b);
+        for (let i = 0; i < 4; i++) {
+          const ct = (worldTime * 1.1 + i * 0.25) % 1;
+          const cx = Math.sin(worldTime * 3 + i * 1.8) * 6 + (i - 1.5) * 3;
+          const cy = -18 - ct * 24;
+          campfireFx.circle(cx, cy, 3 + ct * 3.5).fill({ color: 0xffffff, alpha: (1 - ct) * 0.78 });
+        }
+      }
+    }
+  };
+
   // Sunflowers beside house
   const sunflower = sliceTex(biomSheet, 128, 32, 16, 32);
   for (const [col, row] of [
@@ -232,16 +315,28 @@ export function buildHomestead(
   feedChestSp.zIndex = Math.round(feedChestSp.y);
   depthLayer.addChild(feedChestSp);
 
-  // === 3. INTERACTIVE GROWING CROPS + WET SOIL OVERLAYS ===
-  const wetPlot1 = new Graphics();
-  wetPlot1.roundRect(7 * STEP + 4, 10 * STEP + 4, 5 * STEP - 8, 3 * STEP - 8, 6).fill({ color: 0x4b2f1c, alpha: 0.28 });
-  wetPlot1.visible = false;
-  groundLayer.addChild(wetPlot1);
+  // === 3. INTERACTIVE GROWING CROPS + WET SOIL OVERLAYS FOR ALL 4 PLOTS ===
+  const plotMeta: Record<PlotIndex, { c0: number; r0: number; isWheat: boolean; initialStage: CropStage }> = {
+    1: { c0: 7, r0: 10, isWheat: true, initialStage: 'empty' },    // Top-Left: ready to hoe & seed on Visit 1
+    2: { c0: 13, r0: 10, isWheat: true, initialStage: 'mature' },  // Top-Right: ripe & ready to harvest on Visit 1
+    3: { c0: 7, r0: 14, isWheat: false, initialStage: 'mid' },     // Bottom-Left: steadily ripening for Visit 2
+    4: { c0: 13, r0: 14, isWheat: false, initialStage: 'young' }   // Bottom-Right: young shoots growing for Visit 3
+  };
 
-  const wetPlot2 = new Graphics();
-  wetPlot2.roundRect(13 * STEP + 4, 14 * STEP + 4, 5 * STEP - 8, 3 * STEP - 8, 6).fill({ color: 0x4b2f1c, alpha: 0.28 });
-  wetPlot2.visible = false;
-  groundLayer.addChild(wetPlot2);
+  const wetOverlays: Record<PlotIndex, Graphics> = {
+    1: new Graphics(),
+    2: new Graphics(),
+    3: new Graphics(),
+    4: new Graphics()
+  };
+  for (const idx of [1, 2, 3, 4] as const) {
+    const m = plotMeta[idx];
+    wetOverlays[idx]
+      .roundRect(m.c0 * STEP + 4, m.r0 * STEP + 4, 5 * STEP - 8, 3 * STEP - 8, 6)
+      .fill({ color: 0x4b2f1c, alpha: 0.28 });
+    wetOverlays[idx].visible = false;
+    groundLayer.addChild(wetOverlays[idx]);
+  }
 
   const wheatSprout = sliceTex(plantsSheet, 16, 0, 16, 16);
   const wheatYoung = sliceTex(plantsSheet, 32, 0, 16, 16);
@@ -253,64 +348,139 @@ export function buildHomestead(
   const berryMid = sliceTex(plantsSheet, 48, 16, 16, 16);
   const berryMature = sliceTex(plantsSheet, 64, 16, 16, 16);
 
-  const plot1Sprites: Sprite[] = [];
-  const plot2Sprites: Sprite[] = [];
+  const plotSprites: Record<PlotIndex, Sprite[]> = { 1: [], 2: [], 3: [], 4: [] };
 
-  const farmCols = [7, 8, 9, 10, 11, 13, 14, 15, 16, 17];
-  const farmRows = [10, 11, 12, 14, 15, 16];
-  for (const c of farmCols) {
-    for (const r of farmRows) {
-      const isWheat = r <= 12;
-      const stage = (c * 3 + r * 5) % 5;
-      const tex = isWheat
-        ? stage === 0
-          ? wheatYoung
-          : stage <= 2
-            ? wheatMid
-            : wheatMature
-        : stage === 0
-          ? berryYoung
-          : stage <= 2
-            ? berryMid
-            : berryMature;
-      const cp = new Sprite(tex);
-      cp.anchor.set(0.5, 1);
-      cp.scale.set(SCALE);
-      cp.x = (c + 0.5) * STEP;
-      cp.y = (r + 0.85) * STEP;
-      cp.zIndex = Math.round(cp.y);
-      depthLayer.addChild(cp);
-      swayProps.push({ sprite: cp, phase: c * 0.5 + r * 0.3, amp: 0.048, speed: 1.9 });
-
-      // Track Plot 1 (top-left wheat) & Plot 2 (bottom-right berry) for real logical farming reactions!
-      if (c >= 7 && c <= 11 && r >= 10 && r <= 12) {
-        plot1Sprites.push(cp);
-      } else if (c >= 13 && c <= 17 && r >= 14 && r <= 16) {
-        plot2Sprites.push(cp);
+  for (const idx of [1, 2, 3, 4] as const) {
+    const m = plotMeta[idx];
+    for (let dc = 0; dc < 5; dc++) {
+      for (let dr = 0; dr < 3; dr++) {
+        const c = m.c0 + dc;
+        const r = m.r0 + dr;
+        const cp = new Sprite(m.isWheat ? wheatMature : berryMature);
+        cp.anchor.set(0.5, 1);
+        cp.scale.set(SCALE);
+        cp.x = (c + 0.5) * STEP;
+        cp.y = (r + 0.85) * STEP;
+        cp.zIndex = Math.round(cp.y);
+        depthLayer.addChild(cp);
+        swayProps.push({ sprite: cp, phase: c * 0.5 + r * 0.3, amp: 0.048, speed: 1.9 });
+        plotSprites[idx].push(cp);
       }
     }
   }
 
-  const cropController: CropPlotController = {
-    setPlotStage(plotIndex, stage) {
-      const list = plotIndex === 1 ? plot1Sprites : plot2Sprites;
-      const isWheat = plotIndex === 1;
-      for (const sp of list) {
-        if (stage === 'empty') {
-          sp.visible = false;
-        } else {
-          sp.visible = true;
-          if (stage === 'sprout') sp.texture = isWheat ? wheatSprout : berrySprout;
-          else if (stage === 'mid') sp.texture = isWheat ? wheatMid : berryMid;
-          else sp.texture = isWheat ? wheatMature : berryMature;
-        }
+  const ripeSparkleGfx = new Graphics();
+  ripeSparkleGfx.zIndex = 9200;
+  depthLayer.addChild(ripeSparkleGfx);
+
+  const stageOrder: CropStage[] = ['empty', 'sprout', 'young', 'mid', 'mature'];
+  const plotState: Record<PlotIndex, { stage: CropStage; growing: boolean; timer: number; popScale: number }> = {
+    1: { stage: 'empty', growing: false, timer: 0, popScale: 0 },
+    2: { stage: 'mature', growing: false, timer: 0, popScale: 0 },
+    3: { stage: 'mid', growing: true, timer: 0, popScale: 0 },
+    4: { stage: 'young', growing: true, timer: 0, popScale: 0 }
+  };
+
+  const applyStage = (plotIndex: PlotIndex, stage: CropStage, pop = true) => {
+    plotState[plotIndex].stage = stage;
+    if (pop) plotState[plotIndex].popScale = 0.22;
+    const list = plotSprites[plotIndex];
+    const isWheat = plotMeta[plotIndex].isWheat;
+    for (const sp of list) {
+      if (stage === 'empty') {
+        sp.visible = false;
+      } else {
+        sp.visible = true;
+        if (stage === 'sprout') sp.texture = isWheat ? wheatSprout : berrySprout;
+        else if (stage === 'young') sp.texture = isWheat ? wheatYoung : berryYoung;
+        else if (stage === 'mid') sp.texture = isWheat ? wheatMid : berryMid;
+        else sp.texture = isWheat ? wheatMature : berryMature;
       }
-    },
-    setPlotWet(plotIndex, wet) {
-      if (plotIndex === 1) wetPlot1.visible = wet;
-      else wetPlot2.visible = wet;
     }
   };
 
-  return { chestFrames, homeChestSp, feedChestSp, smokePuffs, swayProps, cropController };
+  for (const idx of [1, 2, 3, 4] as const) {
+    applyStage(idx, plotMeta[idx].initialStage, false);
+  }
+
+  let weatherRain = false;
+  let growthMult = 1;
+
+  const cropController: CropPlotController = {
+    getPlotStage(plotIndex) {
+      return plotState[plotIndex].stage;
+    },
+    setPlotStage(plotIndex, stage) {
+      plotState[plotIndex].growing = false;
+      plotState[plotIndex].timer = 0;
+      applyStage(plotIndex, stage, true);
+    },
+    setPlotWet(plotIndex, wet) {
+      wetOverlays[plotIndex].visible = wet;
+    },
+    setWeatherEffect(raining, mult) {
+      weatherRain = raining;
+      growthMult = mult;
+    },
+    startGradualGrowth(plotIndex) {
+      if (plotState[plotIndex].stage === 'mature') return;
+      plotState[plotIndex].growing = true;
+      plotState[plotIndex].timer = 0;
+    },
+    update(dt, worldTime) {
+      for (const idx of [1, 2, 3, 4] as const) {
+        const st = plotState[idx];
+        const list = plotSprites[idx];
+
+        if (st.popScale > 0) {
+          st.popScale = Math.max(0, st.popScale - dt * 1.4);
+          for (const sp of list) {
+            sp.scale.set(SCALE * (1 + st.popScale));
+          }
+        }
+
+        // Peaceful, realistic stage-by-stage growth (~80s total from sprout to ripe harvest!)
+        // Rain waters every growing crop automatically!
+        if (weatherRain && !st.growing && (st.stage === 'sprout' || st.stage === 'young' || st.stage === 'mid')) {
+          st.growing = true;
+          wetOverlays[idx].visible = true;
+        }
+        if (st.growing) {
+          st.timer += dt * growthMult;
+          const stepSec = st.stage === 'sprout' ? 22 : st.stage === 'young' ? 28 : 30;
+          if (st.timer >= stepSec) {
+            st.timer = 0;
+            const curPos = stageOrder.indexOf(st.stage);
+            if (curPos < stageOrder.length - 1) {
+              const nextStage = stageOrder[curPos + 1];
+              applyStage(idx, nextStage, true);
+              if (nextStage === 'mature') {
+                st.growing = false;
+                wetOverlays[idx].visible = false;
+              }
+            } else {
+              st.growing = false;
+            }
+          }
+        }
+      }
+
+      // Gentle golden harvest-ready twinkle over ANY mature plot!
+      ripeSparkleGfx.clear();
+      for (const idx of [1, 2, 3, 4] as const) {
+        if (plotState[idx].stage !== 'mature') continue;
+        const m = plotMeta[idx];
+        for (let i = 0; i < 4; i++) {
+          const a = Math.max(0, Math.sin(worldTime * 3.2 + idx * 1.9 + i * 1.7));
+          if (a < 0.25) continue;
+          const sx = (m.c0 + 0.7 + ((i * 1.35) % 4)) * STEP;
+          const sy = (m.r0 + 0.5 + ((i * 0.9) % 2.2)) * STEP;
+          ripeSparkleGfx.rect(sx - 1, sy - 3, 2, 6).fill({ color: 0xfff8c4, alpha: a * 0.9 });
+          ripeSparkleGfx.rect(sx - 3, sy - 1, 6, 2).fill({ color: 0xfff8c4, alpha: a * 0.9 });
+        }
+      }
+    }
+  };
+
+  return { chestFrames, homeChestSp, feedChestSp, smokePuffs, swayProps, cropController, campfireController };
 }

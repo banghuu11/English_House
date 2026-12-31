@@ -72,10 +72,12 @@
   --cyan-dim: rgba(124, 201, 232, 0.16);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 body {
@@ -107,11 +109,20 @@ textarea,
   font-variant-numeric: tabular-nums;
 }
 
+/* LOCK MAIN COZY WORLD APP TO EXACT 100VH WITH ZERO PAGE SCROLL */
+html:has(.cozy-world-active),
+body:has(.cozy-world-active) {
+  height: 100vh;
+  overflow: hidden;
+}
+
 /* COZY 2.5D WORLD BACKGROUND LAYER INTEGRATION */
 .app-root.cozy-world-active {
   position: relative;
   z-index: 10;
-  min-height: 100vh;
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
   background: transparent;
 }
 
@@ -207,18 +218,21 @@ textarea,
   fill: rgba(6, 10, 22, 0.45);
 }
 
-/* FLOATING CLOUD SIDEBAR (NO OUTER BOX) */
+/* FLOATING CLOUD SIDEBAR (FIXED OVERLAY — NEVER SHIFTS STUDY CARDS) */
 .app-root.cozy-world-active .sidebar {
+  position: fixed;
+  left: 16px;
+  bottom: 64px;
+  z-index: 30;
   background: transparent;
   backdrop-filter: none;
   box-shadow: none;
   border: none;
   border-radius: 0;
-  margin: 0 0 56px 14px;
-  align-self: end;
+  margin: 0;
+  padding: 0;
   max-height: none;
   overflow: visible;
-  padding: 6px 4px;
 }
 
 .cloud-nav-btn {
@@ -270,31 +284,36 @@ textarea,
   color: var(--accent-text);
 }
 
-.app-root.cozy-world-active .app-shell {
-  min-height: calc(100vh - 76px);
-  align-items: end;
-  grid-template-columns: 196px 1fr;
-}
-
+.app-root.cozy-world-active .app-shell,
 .app-root.cozy-world-active.sidebar-hidden .app-shell {
-  grid-template-columns: 64px 1fr;
+  height: calc(100vh - 76px);
+  min-height: 0;
+  align-items: end;
+  overflow: hidden;
+  grid-template-columns: 1fr;
 }
 
 .app-root.cozy-world-active .main-content {
   background: transparent;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  align-items: center;
   padding: 8px 20px 18px;
-  min-height: calc(100vh - 76px);
+  height: calc(100vh - 76px);
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* NO OUTER WRAPPER BOX — ONLY INDIVIDUAL CARDS FLOAT LIKE CLOUDS */
 .app-root.cozy-world-active .tab-panel.active {
   width: 100%;
-  max-width: 860px;
+  max-width: 780px;
   margin: 0 auto;
-  max-height: 54vh;
+  max-height: calc(100vh - 110px);
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -841,11 +860,11 @@ textarea,
   pointer-events: none;
 }
 
-.app-root.sidebar-hidden:not(.zen-mode) .app-shell {
+.app-root.sidebar-hidden:not(.zen-mode):not(.cozy-world-active) .app-shell {
   grid-template-columns: 62px 1fr;
 }
 
-.app-root.sidebar-hidden:not(.zen-mode) .sidebar {
+.app-root.sidebar-hidden:not(.zen-mode):not(.cozy-world-active) .sidebar {
   padding: 18px 8px;
 }
 
@@ -879,8 +898,8 @@ textarea,
   font-size: 0.6rem;
 }
 
-.app-root.zen-mode .main-content,
-.app-root.sidebar-hidden .main-content {
+.app-root.zen-mode:not(.cozy-world-active) .main-content,
+.app-root.sidebar-hidden:not(.cozy-world-active) .main-content {
   max-width: 1020px;
   margin: 0 auto;
   width: 100%;
@@ -1686,14 +1705,14 @@ kbd {
   position: fixed;
   bottom: 24px;
   right: 24px;
-  background: var(--surface-2);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.8rem;
-  font-weight: 700;
+  background: rgba(255, 255, 255, 0.96);
+  color: #111827;
+  border: none;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
   opacity: 0;
   transform: translateY(12px);
   pointer-events: none;
